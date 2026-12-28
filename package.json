@@ -1,0 +1,36 @@
+{
+  "name": "il-est-20h",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Il est 20 h, le chantier est fini, pas vous. Réponse de Konan Kouakou à l'épreuve « Carte blanche » d'AXEM IA.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "types": "tsc --noEmit",
+    "test": "node --test tests/papiers.test.ts tests/garde-fous.test.ts tests/relais.test.ts",
+    "evaluer": "node tests/evaluation.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource-variable/caveat": "^6.0.0",
+    "@fontsource-variable/fraunces": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.180.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "5.9"
+  }
+}

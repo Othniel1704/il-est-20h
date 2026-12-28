@@ -1,0 +1,1156 @@
+/**
+ * La scène : le bureau de chantier, les cinq papiers, le pliage en avion et la sortie par la fenêtre.
+ *
+ * creeScene({ cadre, intro, papiers, touche, heure, trace }) renvoie les actions possibles :
+ *   decroche(id), raccroche(id), envole(id, signature), envoleLibre(titre, signature), sort(), raz(), lire(bool), detruit()
+ */
+import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { creeMonde } from './monde.js';
+import { cl, io, mix } from '../lib/courbes.ts';
+
+export async function creeScene({ cadre, intro, papiers: donnees, touche, heure, trace }) {
+  const CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const papiers = donnees.map((p) => ({ ...p }));
+  await Promise.race([
+    Promise.all(
+      ['700 40px "Instrument Sans Variable"', '600 40px "Caveat Variable"'].map((f) => document.fonts.load(f)),
+    ),
+    new Promise((r) => setTimeout(r, 2500)),
+  ]);
+  const boite = cadre,
+    R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  R.shadowMap.enabled = true;
+  R.shadowMap.type = THREE.PCFSoftShadowMap;
+  R.autoClear = false;
+  R.outputColorSpace = THREE.LinearSRGBColorSpace;
+  boite.prepend(R.domElement);
+  R.domElement.setAttribute('aria-hidden', 'true');
+  const V = (x, y, z) => new THREE.Vector3(x, y, z),
+    C = (h) => new THREE.Color(h);
+  const piece = new THREE.Scene(),
+    dehors = new THREE.Scene(),
+    cam = new THREE.PerspectiveCamera(35, 1, 0.05, 400),
+    noir = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide });
+  /* une colonne par demi-heure, de 20 h à 17 h 30 */
+  const J = {
+    sol: ['#8fa2ff', '#ff7a4a', '#ffa24a', '#ffc27a', '#ffe0b0', '#fff0cc'].map(C),
+    jour: [0, 0.2, 0.45, 0.68, 0.88, 1],
+    raie: [0.05, 0.42, 0.5, 0.45, 0.35, 0.3],
+    sy: [-9, 3.4, 7, 10.2, 13, 15.5],
+  };
+  const ji = (a, k) => {
+    const i = Math.min(4, k | 0),
+      t = k - i;
+    return a[0].isColor ? a[i].clone().lerp(a[i + 1], t) : mix(a[i], a[i + 1], t);
+  };
+  const st = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const vue = { MOB: false, cy: 3, fuite: 0 };
+  const {
+    monde,
+    voute: anneaux,
+    theatre,
+    POP,
+    SERIES,
+    conf,
+    CF,
+    NC,
+    cielOcc,
+    uO,
+    AN5,
+    AN1,
+    soleilM,
+    dirD,
+    remp,
+    hz,
+    tuile,
+    grain,
+  } = creeMonde({
+    THREE,
+    RoundedBoxGeometry,
+    mergeGeometries,
+    mergeVertices,
+    dehors,
+    cam,
+    J,
+    ji,
+    V,
+    C,
+    cl,
+    mix,
+    CALME,
+    vue,
+  });
+  /* le bureau, dedans */
+  const hemi = new THREE.HemisphereLight(0x9fb2ff, 0x2a2433, 1);
+  piece.add(hemi);
+  const face = new THREE.DirectionalLight(0xffe2bd, 1);
+  face.position.set(-3, 7, 11);
+  face.castShadow = true;
+  face.shadow.mapSize.setScalar(innerWidth < 861 ? 512 : 1024);
+  face.shadow.radius = 7;
+  face.shadow.bias = -0.0008;
+  face.shadow.normalBias = 0.03;
+  {
+    const o = face.shadow.camera;
+    o.left = o.bottom = -9;
+    o.right = o.top = 9;
+    o.near = 1;
+    o.far = 30;
+  }
+  piece.add(face, face.target);
+  const soleil = new THREE.DirectionalLight(0xffc27a, 0);
+  soleil.castShadow = true;
+  soleil.shadow.mapSize.setScalar(innerWidth < 861 ? 1024 : 2048);
+  soleil.shadow.bias = -0.0005;
+  soleil.shadow.normalBias = 0.02;
+  {
+    const o = soleil.shadow.camera;
+    o.left = o.bottom = -11;
+    o.right = o.top = 11;
+    o.near = 0.5;
+    o.far = 45;
+  }
+  piece.add(soleil, soleil.target);
+  const ampoule = new THREE.PointLight(0xffa347, 0, 14, 1.6),
+    chaud = new THREE.PointLight(0xffc27a, 0, 16, 1.5);
+  piece.add(ampoule, chaud);
+  const env = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
+  piece.environment = env;
+  dehors.environment = env;
+  const tMur = tuile(
+    1024,
+    1024,
+    (g, w, h) => {
+      g.fillStyle = '#f2f2f2';
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 42000; i++) {
+        const v = hz() < 0.55 ? 0 : 255;
+        g.fillStyle = `rgba(${v},${v},${v},${hz() * 0.075})`;
+        g.fillRect(hz() * w, hz() * h, 1 + hz() * 2.4, 1 + hz() * 2.4);
+      }
+    },
+    7,
+    10,
+  );
+  const tBur = tuile(
+    1024,
+    1024,
+    (g, w, h) => {
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = ['#c98a55', '#bd7d49', '#d0935f', '#c2834f'][i];
+        g.fillRect(0, (i * h) / 4, w, h / 4);
+      }
+      for (let i = 0; i < 2800; i++) {
+        const y = hz() * h,
+          x = hz() * w,
+          l = 90 + hz() * 520;
+        g.strokeStyle = hz() < 0.6 ? `rgba(92,48,20,${0.05 + hz() * 0.17})` : `rgba(255,220,170,${0.04 + hz() * 0.13})`;
+        g.lineWidth = 0.6 + hz() * 2;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.bezierCurveTo(
+          x + l * 0.3,
+          y + (hz() - 0.5) * 8,
+          x + l * 0.6,
+          y + (hz() - 0.5) * 8,
+          x + l,
+          y + (hz() - 0.5) * 6,
+        );
+        g.stroke();
+      }
+      for (let i = 0; i < 4; i++) {
+        g.fillStyle = 'rgba(60,28,10,.6)';
+        g.fillRect(0, (i * h) / 4, w, 2.5);
+      }
+    },
+    2.4,
+    0.62,
+  );
+
+  const uV = { a: { value: C(0) }, b: { value: C(0) }, o: { value: 0 }, j: { value: 0 } };
+  const salle = new THREE.Group(),
+    feuilles = new THREE.Group(),
+    vols = new THREE.Group();
+  piece.add(salle, feuilles, vols);
+  const mMur = new THREE.MeshStandardMaterial({
+      color: '#2A48DC',
+      map: tMur,
+      bumpMap: tMur,
+      bumpScale: 0.9,
+      roughness: 0.9,
+    }),
+    mCadre = st('#FAF6EA', 0.7),
+    mBois = new THREE.MeshStandardMaterial({ map: tBur, bumpMap: tBur, bumpScale: 1.2, roughness: 0.46 }),
+    mLampe = st('#FFF3DC', 0.5),
+    mVitre = new THREE.ShaderMaterial({
+      uniforms: uV,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec2 v;uniform vec3 a,b;uniform float o,j;void main(){vec3 c=mix(a,b,v.y);float r=smoothstep(.12,.1,abs(v.x+v.y*.35-.75))+.6*smoothstep(.05,.04,abs(v.x+v.y*.35-.98));vec3 l=vec3(1.,.6,.25)*exp(-length((v-vec2(.45,.12))*vec2(1.,1.7))*7.)*(1.-j*.8);gl_FragColor=vec4((c*(.8+r*.6)+l*1.4)*(1.-o),.26+r*.2+l.r*.4);}`,
+    }),
+    mAmp = new THREE.MeshBasicMaterial({ color: '#ffd9a0' }),
+    mCasque = st('#FFB01F', 0.32),
+    mSombre = st('#20242f', 0.5);
+  const om = (gr, geo, m, x, y, z) => {
+      const o = new THREE.Mesh(geo, m);
+      o.position.set(x, y, z);
+      o.castShadow = o.receiveShadow = true;
+      gr.add(o);
+      return o;
+    },
+    ob = (gr, w, h, d, x, y, z, m) => om(gr, new THREE.BoxGeometry(w, h, d), m, x, y, z);
+  let aigH, aigM;
+  function cadran() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#FAF6EA';
+    g.fillRect(0, 0, 256, 256);
+    g.translate(128, 128);
+    g.fillStyle = '#0B0D12';
+    for (let i = 0; i < 12; i++) {
+      g.save();
+      g.rotate((i * Math.PI) / 6);
+      g.fillRect(-(i % 3 ? 3 : 5), -112, i % 3 ? 6 : 10, i % 3 ? 16 : 26);
+      g.restore();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const tCadran = cadran();
+  let W,
+    H,
+    MOB,
+    Ww,
+    Wh,
+    D,
+    pw,
+    ph,
+    cy,
+    deca = [0, 0],
+    rtA,
+    rtB,
+    qual = 1,
+    bati = false;
+  /* texture d'une feuille : griffonnée, puis propre et signée */
+  function texFeuille(p, sig) {
+    const c = document.createElement('canvas');
+    c.width = 600;
+    c.height = 848;
+    const g = c.getContext('2d');
+    g.fillStyle = '#FCF9F0';
+    g.fillRect(0, 0, 600, 848);
+    g.fillStyle = '#0B0D12';
+    let s = 84;
+    g.font = `700 ${s}px "Instrument Sans Variable",Arial`;
+    s *= Math.min(1, 510 / g.measureText(p.nom).width);
+    g.font = `700 ${s}px "Instrument Sans Variable",Arial`;
+    g.textBaseline = 'alphabetic';
+    g.fillText(p.nom, 44, 122);
+    g.fillRect(44, 152, 512, 5);
+    if (!sig) {
+      g.strokeStyle = '#2349ff26';
+      g.lineWidth = 2;
+      for (let y = 250; y < 820; y += 78) {
+        g.beginPath();
+        g.moveTo(44, y);
+        g.lineTo(556, y);
+        g.stroke();
+      }
+      g.fillStyle = '#1D33A8';
+      g.font = '600 74px "Caveat Variable",cursive';
+      let l = '',
+        y = 238;
+      for (const m of p.note.split(' ')) {
+        if (g.measureText(l + m).width > 515) {
+          g.fillText(l, 46, y);
+          y += 78;
+          l = '';
+        }
+        l += m + ' ';
+        if (y > 800) break;
+      }
+      if (y < 820) g.fillText(l, 46, y);
+      if (p.id === 'devis' || p.id === 'situation') {
+        g.strokeStyle = '#7a4a1e2e';
+        g.lineWidth = 13;
+        g.beginPath();
+        g.arc(440, 700, 96, 0, 5.6);
+        g.stroke();
+      }
+    } else {
+      g.fillStyle = '#0b0d1238';
+      [0.9, 0.7, 0.82, 0.55, 0.76, 0.62].forEach((w, i) => g.fillRect(44, 210 + i * 50, 512 * w, 15));
+      g.fillStyle = '#0B0D12';
+      g.fillRect(330, 520, 226, 20);
+      trace(g, sig, 20, 560, 560, 11);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  }
+  const mRuban = new THREE.MeshStandardMaterial({ color: '#e9d9a0', roughness: 0.6, transparent: true, opacity: 0.86 });
+  function poseRuban(p) {
+    const t = p.ru;
+    t.visible = p.m.visible;
+    t.material = mRuban;
+    t.scale.setScalar(1);
+    t.rotation.set(0, 0, p.rz + 0.05);
+    t.position.copy(p.pos);
+    t.position.z += 0.02;
+  }
+  const mPapier = (t) =>
+    new THREE.MeshStandardMaterial({
+      map: t,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+      emissiveMap: t,
+      emissive: 0x000000,
+    });
+  /* une feuille souple : u de gauche à droite, w du haut vers le bas */
+  const NU = 10,
+    NW = 16;
+  function geoFeuille() {
+    const g = new THREE.PlaneGeometry(1, 1.414, NU, NW);
+    return g;
+  }
+  function souple(g, o) {
+    const a = g.attributes.position.array,
+      d = o.dec || 0,
+      tr = o.tr || 0,
+      on = o.on || 0,
+      t = o.t || 0;
+    let i = 0;
+    for (let r = 0; r <= NW; r++) {
+      const w = r / NW;
+      for (let c = 0; c <= NU; c++, i += 3) {
+        const u = c / NU - 0.5,
+          co = Math.max(0, w + u - 1.12);
+        a[i] = u;
+        a[i + 1] = -w * 1.414 * (1 - Math.abs(tr) * 0.05 * w) + d * 0.02 * (1 - w);
+        a[i + 2] =
+          0.035 * w * w * w +
+          co * co * 0.5 +
+          d * 0.26 * Math.pow(1 - w, 2.4) * (1 + u * 0.7) +
+          tr * w * w +
+          on * w * (0.05 * Math.sin(t * 7 + u * 3 - w * 4) + 0.018 * Math.sin(t * 13 + u * 7 + w * 5));
+      }
+    }
+    g.attributes.position.needsUpdate = true;
+    g.computeVertexNormals();
+  }
+  /* l'avion : une grille fine, pliée comme en vrai. A : coins, B : milieu, W : ailes (de 0 à 1) */
+  const h2 = 0.707,
+    AU = 10,
+    AW = 28;
+  function geoAvion() {
+    const pl = [],
+      uv = [],
+      ix = [];
+    for (const s of [-1, 1]) {
+      const b = pl.length / 3;
+      for (let r = 0; r <= AW; r++)
+        for (let c = 0; c <= AU; c++) {
+          const x = (c / AU) * 0.5,
+            y = h2 - (r / AW) * 1.414;
+          pl.push(x * s, y, 0);
+          uv.push(x * s + 0.5, y / 1.414 + 0.5);
+        }
+      for (let r = 0; r < AW; r++)
+        for (let c = 0; c < AU; c++) {
+          const i = b + r * (AU + 1) + c,
+            q = [i, i + AU + 1, i + AU + 2, i, i + AU + 2, i + 1];
+          ix.push(...(s > 0 ? q : q.reverse()));
+        }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pl, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    g.userData.pl = Float32Array.from(pl);
+    return g;
+  }
+  function plie(g, A, B, Wg) {
+    const e = A + B * 10 + Wg * 100;
+    if (g.userData.e === e) return;
+    g.userData.e = e;
+    const a = g.attributes.position.array,
+      p = g.userData.pl,
+      fa = A * 3.06,
+      fb = B * 1.4,
+      fw = Wg * 1.33,
+      ca = Math.cos(fa),
+      sa = Math.sin(fa);
+    for (let i = 0; i < a.length; i += 3) {
+      const s = i < a.length / 2 ? -1 : 1;
+      let x = Math.abs(p[i]),
+        y = p[i + 1],
+        z = 0;
+      const d = (x + y - h2) * 0.70711;
+      if (d > 0) {
+        const fx = x - d * 0.70711,
+          fy = y - d * 0.70711;
+        x = fx + d * ca * 0.70711;
+        y = fy + d * ca * 0.70711;
+        z = d * sa + 0.004 * A;
+      }
+      const xc = 0.015 + (0.13 * (h2 - y)) / 1.414,
+        m = Math.min(x, xc),
+        r = Math.max(0, x - xc),
+        b2 = fb - fw;
+      a[i] = s * (m * Math.cos(fb) + r * Math.cos(b2) - z * Math.sin(r ? b2 : fb));
+      a[i + 1] = y;
+      a[i + 2] = m * Math.sin(fb) + r * Math.sin(b2) + z * Math.cos(r ? b2 : fb) - 0.12 * B;
+    }
+    g.attributes.position.needsUpdate = true;
+    g.computeVertexNormals();
+  }
+  /* le dos de la feuille est blanc */
+  const mPapierRV = (t) => {
+    const m = mPapier(t);
+    m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <map_fragment>',
+        '#include <map_fragment>\nif(!gl_FrontFacing)diffuseColor.rgb=vec3(.93,.9,.83);',
+      );
+    };
+    return m;
+  };
+
+  function construit() {
+    const w = boite.clientWidth,
+      h = boite.clientHeight,
+      mob = w <= 860;
+    W = w;
+    H = h;
+    const dpr = Math.min(devicePixelRatio || 1, mob ? 2 : 1.6) * qual;
+    R.setPixelRatio(dpr);
+    R.setSize(W, H, false);
+    rtA?.dispose();
+    rtB?.dispose();
+    rtA = new THREE.WebGLRenderTarget(W * dpr, H * dpr, { type: THREE.HalfFloatType, samples: 4 });
+    rtB = new THREE.WebGLRenderTarget(((W * dpr) / 3) | 0, ((H * dpr) / 3) | 0, { type: THREE.HalfFloatType });
+    uP.a.value = rtA.texture;
+    uP.b.value = rtB.texture;
+    const rect = mob
+      ? { x: W * 0.07, w: W * 0.86, y: intro.offsetHeight + (H <= 720 ? 32 : 50) }
+      : { x: W * 0.43, w: W * 0.5, y: H * 0.09 };
+    rect.h = (mob ? H - (H <= 720 ? 150 : 196) : H * 0.75) - rect.y;
+    if (!bati || mob !== MOB) {
+      bati = true;
+      MOB = vue.MOB = mob;
+      Ww = mob ? 5 : 8;
+      Wh = Ww * cl(rect.h / rect.w, 0.55, 1.5);
+      cy = vue.cy = Wh / 2;
+      meuble();
+    }
+    const px = Math.min(rect.w / Ww, rect.h / Wh),
+      f = Math.tan(((35 / 2) * Math.PI) / 180);
+    D = H / (2 * f * px);
+    deca = [W / 2 - (rect.x + rect.w / 2), H / 2 - (rect.y + rect.h / 2)];
+    cam.aspect = W / H;
+    monde.position.y = cy;
+    const o = dirD.shadow.camera,
+      L = MOB ? 11 : 19;
+    o.left = -L;
+    o.right = L;
+    o.top = 12;
+    o.bottom = -12;
+    o.near = 1;
+    o.far = 60;
+    o.updateProjectionMatrix();
+    dirD.shadow.mapSize.setScalar(MOB ? 1536 : 2560);
+    dirD.shadow.map?.dispose();
+    dirD.shadow.map = null;
+    dirD.target.position.set(MOB ? 0 : 1, cy - 2.5, -27);
+    remp.position.set(-10, cy + 6, 8);
+    remp.target.position.set(0, cy - 2, -28);
+  }
+  function meuble() {
+    for (const g of [salle, feuilles]) g.clear();
+    for (const p of papiers) {
+      vols.remove(p.a?.m);
+      p.a = null;
+    }
+    ob(salle, 40, 60, 0.5, -Ww / 2 - 20, 20, -0.1, mMur);
+    ob(salle, 40, 60, 0.5, Ww / 2 + 20, 20, -0.1, mMur);
+    ob(salle, Ww, 40, 0.5, 0, Wh + 20, -0.1, mMur);
+    ob(salle, Ww, 10, 0.5, 0, -5, -0.1, mMur);
+    const e = 0.2,
+      v2 = 0.05;
+    ob(salle, Ww + 2 * e, e, 0.78, 0, Wh + e / 2 - v2, -0.06, mCadre);
+    ob(salle, Ww + 2 * e, e * 0.9, 1.05, 0, -e / 2 + v2, 0.07, mCadre);
+    ob(salle, e, Wh, 0.78, -Ww / 2 - e / 2 + v2, Wh / 2, -0.06, mCadre);
+    ob(salle, e, Wh, 0.78, Ww / 2 + e / 2 - v2, Wh / 2, -0.06, mCadre);
+    const by = -0.95;
+    ob(salle, 40, 0.22, 5.6, 0, by - 0.11, 3.1, mBois);
+    /* lampe */ const lx = -Ww / 2 + (MOB ? 0.35 : 0.2),
+      lz = 2;
+    om(salle, new THREE.CylinderGeometry(0.42, 0.46, 0.1, 28), mSombre, lx, by + 0.05, lz);
+    const br = om(salle, new THREE.CylinderGeometry(0.045, 0.045, 1.35, 10), mSombre, lx + 0.1, by + 0.72, lz);
+    br.rotation.z = -0.16;
+    const ab = om(salle, new THREE.CylinderGeometry(0.16, 0.5, 0.52, 28, 1, true), mLampe, lx + 0.36, by + 1.35, lz);
+    ab.material.side = THREE.DoubleSide;
+    ab.rotation.z = 0.32;
+    om(salle, new THREE.SphereGeometry(0.15, 16, 12), mAmp, lx + 0.4, by + 1.2, lz).castShadow = false;
+    ampoule.position.set(lx + 0.5, by + 0.95, lz + 0.25);
+    /* casque */ const cq = new THREE.Group();
+    cq.position.set(MOB ? 0.15 : -0.4, by, 2.1);
+    cq.rotation.y = -0.55;
+    cq.scale.setScalar(MOB ? 0.8 : 0.95);
+    salle.add(cq);
+    const co = om(cq, new THREE.SphereGeometry(0.62, 32, 18, 0, Math.PI * 2, 0, Math.PI / 2), mCasque, 0, 0.1, 0);
+    co.scale.set(1, 0.92, 1.2);
+    const bo = om(cq, new THREE.CylinderGeometry(0.68, 0.7, 0.07, 36), mCasque, 0, 0.1, 0.08);
+    bo.scale.set(1, 1, 1.28);
+    for (const [x, s] of [
+      [0, 1],
+      [-0.2, 0.95],
+      [0.2, 0.95],
+    ]) {
+      const n = om(cq, new THREE.TorusGeometry(0.61, 0.045, 8, 30, Math.PI), mCasque, x, 0.1, 0);
+      n.rotation.y = Math.PI / 2;
+      n.scale.set(1.2 * s, 0.95 * s, 1);
+    }
+    /* réveil */ const re = new THREE.Group();
+    re.position.set(Ww / 2 - (MOB ? 0.62 : 0.75), by + 0.56, 2);
+    re.rotation.y = -0.12;
+    salle.add(re);
+    const cor = om(re, new THREE.CylinderGeometry(0.52, 0.52, 0.26, 40), mSombre, 0, 0, 0);
+    cor.rotation.x = Math.PI / 2;
+    const fa = om(
+      re,
+      new THREE.CircleGeometry(0.45, 40),
+      new THREE.MeshStandardMaterial({
+        map: tCadran,
+        roughness: 0.8,
+        emissive: 0xffffff,
+        emissiveMap: tCadran,
+        emissiveIntensity: 0.18,
+      }),
+      0,
+      0,
+      0.135,
+    );
+    fa.castShadow = false;
+    for (const s of [-1, 1]) {
+      const j = om(re, new THREE.CylinderGeometry(0.045, 0.03, 0.2, 8), mSombre, s * 0.3, -0.5, 0);
+      j.rotation.z = s * 0.4;
+    }
+    const aig = (l, e) => {
+      const g = new THREE.BoxGeometry(e, l, 0.02);
+      g.translate(0, l * 0.42, 0);
+      const m = om(re, g, mSombre, 0, 0, 0.16);
+      m.castShadow = false;
+      return m;
+    };
+    aigH = aig(0.27, 0.055);
+    aigM = aig(0.4, 0.035);
+    /* tasse */ const ta = om(
+      salle,
+      new THREE.CylinderGeometry(0.2, 0.17, 0.4, 24),
+      st('#2349FF', 0.4),
+      MOB ? 1.02 : 1.3,
+      by + 0.2,
+      2.5,
+    );
+    const an = om(ta, new THREE.TorusGeometry(0.12, 0.03, 8, 20), ta.material, 0.22, 0, 0);
+    an.castShadow = true;
+    /* papiers sur la fenêtre */ pw = MOB ? Math.min(Ww * 0.5, Wh * 0.385) : Ww * 0.335;
+    ph = pw * 1.414;
+    const P = MOB
+      ? [
+          [-0.245, 0.235, 2],
+          [0.25, 0.225, -2.2],
+          [-0.25, -0.27, -2],
+          [0.245, -0.275, 2.2],
+          [0.01, -0.01, -1],
+        ]
+      : [
+          [-0.325, 0.19, 1.8],
+          [0, 0.215, -1.6],
+          [0.33, 0.19, 2.2],
+          [-0.17, -0.2, -2.4],
+          [0.19, -0.21, 1.4],
+        ];
+    papiers.forEach((p, i) => {
+      const [x, y, r] = P[i];
+      p.pos = V(x * Ww, cy + y * Wh + ph / 2, 0.3 + (MOB ? [0, 1, 3, 4, 2] : [0, 1, 2, 3, 4])[i] * 0.13);
+      p.rz = (r * Math.PI) / 180;
+      p.tx ??= texFeuille(p);
+      const m = new THREE.Mesh(geoFeuille(), mPapierRV(p.tx));
+      m.scale.setScalar(pw);
+      m.position.copy(p.pos);
+      m.rotation.z = p.rz;
+      m.castShadow = m.receiveShadow = true;
+      m.userData.p = p;
+      m.visible = !signes.includes(p);
+      p.m = m;
+      p.an = null;
+      feuilles.add(m);
+      for (const s of [1]) {
+        const t = ob(feuilles, 0.2 * pw, 0.07 * pw, 0.004 * pw, 0, 0, 0, mRuban);
+        t.castShadow = false;
+        p.ru = t;
+        poseRuban(p);
+      }
+    });
+    /* le battant ouvert, avec son reflet */ {
+      const b = new THREE.Group(),
+        lb = Ww * 0.46,
+        e2 = 0.13;
+      b.position.set(Ww / 2 + 0.06, 0, 0.34);
+      b.rotation.y = -(MOB ? 1.62 : 1.78);
+      salle.add(b);
+      for (const [w, h, x, y] of [
+        [lb, e2, -lb / 2, e2 / 2],
+        [lb, e2, -lb / 2, Wh - e2 / 2],
+        [e2, Wh, -e2 / 2, Wh / 2],
+        [e2, Wh, -lb + e2 / 2, Wh / 2],
+      ])
+        ob(b, w, h, 0.09, x, y, 0, mCadre);
+      const v = new THREE.Mesh(new THREE.PlaneGeometry(lb - 2 * e2, Wh - 2 * e2), mVitre);
+      v.position.set(-lb / 2, Wh / 2, 0);
+      v.renderOrder = 5;
+      b.add(v);
+    }
+  }
+  /* image finale : rayons, vignette, grain */
+  const post = new THREE.Scene(),
+    ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const uP = {
+    a: { value: null },
+    b: { value: null },
+    s: { value: new THREE.Vector2(0.5, 0.5) },
+    f: { value: 1 },
+    t: { value: 0 },
+    e: { value: 0 },
+  };
+  post.add(
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        uniforms: uP,
+        depthTest: false,
+        vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+        fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D a,b;uniform vec2 s;uniform float f,t,e;
+float h(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
+void main(){vec3 c=texture2D(a,v).rgb;vec2 d=(v-s)*.94/40.;float j=h(gl_FragCoord.xy+t);vec2 u=v-d*j;float w=1.;vec3 r=vec3(0.);
+for(int i=0;i<40;i++){r+=texture2D(b,clamp(u,.001,.999)).rgb*w*step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);w*=.962;u-=d;}
+c+=r/40.*f;c+=texture2D(b,v).rgb*.05*f;c*=1.-(1.-e)*.45*smoothstep(.45,1.05,length(v-.5)*1.25);
+float m=max(c.r,max(c.g,c.b));if(m>.9){float k=.9+.1*(1.-exp(-(m-.9)*3.));c*=k/m;c=mix(c,vec3(k),.12*smoothstep(1.,3.,m));}
+c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_FragCoord.xy+t*3.)-.5)*.016;gl_FragColor=vec4(c,1.);}`,
+      }),
+    ),
+  );
+
+  const maintenant = () => performance.now() / 1000;
+  let kv = 0,
+    souris = [0, 0],
+    par = [0, 0],
+    surv = null,
+    sortie = null,
+    souffle = 0,
+    fuite = 0;
+  const devant = (p) => V(p ? p.pos.x * (MOB ? 0.12 : 0.2) : 0, cy + 0.1, D - (MOB ? 9.2 : 7.6));
+  /* un vol différent pour chaque papier : décalages après la fenêtre, puis roulis */
+  const VOLS = {
+    cr: [
+      [1, -1.3, -7],
+      [-1.6, 0.5, -15],
+      [2, 4.2, -29],
+    ],
+    devis: [
+      [-2.6, -0.7, -8],
+      [3.4, 1.2, -17],
+      [-1, 4.8, -29],
+    ],
+    relance: [
+      [2.4, -0.5, -7],
+      [3.2, 1.9, -14],
+      [-3, 5, -28],
+    ],
+    situation: [
+      [0.4, -2.3, -8],
+      [1.8, -1.5, -16],
+      [4, 4.4, -29],
+    ],
+    reserves: [
+      [1.9, 0.4, -6],
+      [0.1, 1.3, -11],
+      [2.8, 2.5, -17],
+      [1, 5.2, -29],
+    ],
+  };
+  const PLI = 1.5,
+    VOL = 3.4,
+    etp = (v, a, b) => io(cl((v - a) / (b - a)));
+  const libres = [];
+  let fini = false;
+  const trouve = (id) => papiers.find((p) => p.id === id);
+  const actions = {
+    decroche(id) {
+      const p = trouve(id);
+      lecture = true;
+      p.an = { t: maintenant(), sens: 1 };
+    },
+    raccroche(id) {
+      const p = trouve(id);
+      lecture = false;
+      p.m.visible = true;
+      p.an = { t: maintenant(), sens: -1 };
+    },
+    envole(id, sig) {
+      const p = trouve(id);
+      lecture = false;
+      signes.push(p);
+      p.m.visible = false;
+      p.ru.visible = false;
+      const parti = p.an?.sens === 1;
+      p.an = null;
+      vols.remove(p.a?.m);
+      const tx = texFeuille(p, sig),
+        m = new THREE.Mesh(geoAvion(), mPapierRV(tx));
+      m.castShadow = m.receiveShadow = true;
+      m.scale.setScalar(pw);
+      vols.add(m);
+      const s = devant(p),
+        x = p.pos.x,
+        y = p.pos.y - ph / 2,
+        pts = [
+          s,
+          V(s.x, s.y + 0.12, s.z + 0.75),
+          V(mix(s.x, x, 0.45), mix(cy, y, 0.5) - 0.35, mix(s.z, 0, 0.55)),
+          V(x * 0.88, mix(cy, y, 0.86), 0.1),
+          ...VOLS[p.id].map((q) => V(x * 0.8 + q[0], y * 0.6 + cy * 0.4 + q[1], q[2])),
+        ];
+      p.a = {
+        m,
+        s,
+        de: parti ? null : p.pos.clone().add(V(0, -ph / 2, 0)),
+        c: new THREE.CatmullRomCurve3(pts, false, 'centripetal'),
+        t: maintenant(),
+      };
+    },
+    sort(v) {
+      sortie = maintenant() - (v || CALME ? 9 : 0);
+    },
+    raz() {
+      sortie = null;
+      kv = 0;
+      signes.length = 0;
+      for (const l of libres) vols.remove(l.m);
+      libres.length = 0;
+      for (const p of papiers) {
+        vols.remove(p.a?.m);
+        p.a = null;
+        p.an = null;
+        p.m.visible = true;
+        p.m.position.copy(p.pos);
+        poseRuban(p);
+      }
+      for (const p of POP) p.t = null;
+      for (const S of SERIES) {
+        S.fini = false;
+        for (const p of S.l) p.t = null;
+      }
+      salle.visible = true;
+    },
+    /* le papier du visiteur : il part du premier plan, une fois dehors */
+    envoleLibre(nom, sig) {
+      lecture = false;
+      const m = new THREE.Mesh(geoAvion(), mPapierRV(texFeuille({ nom, note: '' }, sig)));
+      m.scale.setScalar(MOB ? 1.15 : 1.7);
+      vols.add(m);
+      const s = V(MOB ? 0 : 1.4, cy + 0.35, -8.4);
+      libres.push({
+        m,
+        s,
+        t: maintenant(),
+        c: new THREE.CatmullRomCurve3(
+          [
+            s,
+            V(s.x, s.y + 0.1, s.z + 0.6),
+            V(s.x + 0.9, cy + 0.1, -11),
+            V(s.x - 1.4, cy + (MOB ? 0.7 : 1.4), -15),
+            V(s.x + 1.6, cy + (MOB ? 1.4 : 2.6), -21),
+          ],
+          false,
+          'centripetal',
+        ),
+      });
+    },
+    lire(v) {
+      lecture = v;
+    },
+    detruit() {
+      fini = true;
+      R.setAnimationLoop(null);
+      observeur.disconnect();
+      mesureur.disconnect();
+      R.dispose();
+      R.domElement.remove();
+    },
+  };
+  /* pointeur */
+  const ray = new THREE.Raycaster(),
+    pt = new THREE.Vector2();
+  function vise(e) {
+    const r = R.domElement.getBoundingClientRect();
+    pt.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+    souris = [pt.x, pt.y];
+    ray.setFromCamera(pt, cam);
+    const o = ray.intersectObjects(
+      feuilles.children.filter((m) => m.visible && m.userData.p && !m.userData.p.an),
+      false,
+    )[0];
+    return o?.object.userData.p;
+  }
+  let bas = null,
+    lecture = false;
+  const signes = [];
+  const E = R.domElement;
+  E.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') {
+      surv = vise(e);
+      E.style.cursor = surv ? 'pointer' : 'default';
+    }
+  });
+  E.addEventListener('pointerleave', () => {
+    surv = null;
+    souris = [0, 0];
+  });
+  E.addEventListener('pointerdown', (e) => (bas = [e.clientX, e.clientY]));
+  E.addEventListener('pointerup', (e) => {
+    if (bas && Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) < 12) {
+      const p = vise(e);
+      if (p) touche(p.id);
+    }
+    bas = null;
+    if (e.pointerType !== 'mouse') souris = [0, 0];
+  });
+  const vs = V(0, 0, 0),
+    tg = V(0, 0, 0),
+    X = V(0, 0, 0),
+    Z = V(0, 0, 0),
+    M4 = new THREE.Matrix4(),
+    Q = new THREE.Quaternion(),
+    Q2 = new THREE.Quaternion(),
+    t2 = V(0, 0, 0),
+    etpF = (f) => io(cl((f - 0.35) / 0.65)),
+    objC = new THREE.Object3D();
+  const Q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.42, 0, 0));
+  function oriente(m, dir, rou) {
+    Z.set(0, 1, 0).addScaledVector(dir, -dir.y).normalize();
+    X.copy(dir).cross(Z).normalize();
+    M4.makeBasis(X, dir, Z);
+    Q.setFromRotationMatrix(M4);
+    m.quaternion.copy(Q);
+    m.rotateY(rou);
+  }
+  /* sortie : départ lent, accélération, arrivée douce */
+  const elan = (t) => {
+    t = cl(t);
+    t = Math.pow(t, 1.28);
+    return t * t * t * (t * (t * 6 - 15) + 10);
+  };
+  function image(dt, t) {
+    let cible = 0;
+    for (const p of signes) if (!p.a || CALME || t - p.a.t > PLI + 0.35) cible++;
+    kv += (cible - kv) * (1 - Math.exp(-dt * (CALME ? 99 : 2)));
+    if (Math.abs(cible - kv) < 0.012) kv = cible;
+    heure(kv);
+    const k = kv,
+      jr = ji(J.jour, k);
+    souffle *= Math.exp(-dt * 1.6);
+    theatre(t, dt, k);
+    const cS = ji(J.sol, k);
+    uV.a.value.copy(ji(AN5, k));
+    uV.b.value.copy(ji(AN1, k));
+    uV.j.value = jr;
+    piece.environmentIntensity = mix(0.05, 0.5, jr);
+    hemi.intensity = mix(0.5, 1.75, jr);
+    hemi.color.set('#9aabff').lerp(C('#ffffff'), jr);
+    face.intensity = mix(0.85, 1.3, jr);
+    ampoule.intensity = mix(24, 1.4, jr);
+    mLampe.emissive.set('#FF9A3D').multiplyScalar((1 - jr) * 0.42);
+    mAmp.color.set('#ffd9a0').multiplyScalar(mix(2.4, 0.7, jr));
+    /* le soleil entre par la fenêtre : plus il est haut, plus la tache recule sur le bureau */ const ele = cl(
+      (ji(J.sy, k) - 3.4) / 12,
+    );
+    soleil.color.copy(cS);
+    soleil.intensity = jr < 0.05 ? 0 : jr * 7.5;
+    soleil.position.set(mix(5.2, 6.6, ele), cy + mix(1.2, 6.4, ele), -9);
+    soleil.target.position.set(-1, mix(0.4, -0.6, ele), mix(1.2, 2.4, ele));
+    chaud.position.set(Ww * 0.2, cy, 1.6);
+    chaud.color.copy(cS);
+    chaud.intensity = jr * (signes.length / papiers.length) * 7;
+    const an = (kv * 30) / 60;
+    aigH.rotation.z = ((-(20 - an) % 12) / 12) * Math.PI * 2;
+    aigM.rotation.z = an * Math.PI * 2;
+    for (const [i, p] of papiers.entries()) {
+      const m = p.m,
+        g = m.geometry,
+        ru = p.ru;
+      m.material.emissive.copy(cS).multiplyScalar(jr * 0.12);
+      if (p.an) {
+        let v = t - p.an.t;
+        const s = p.an.sens;
+        if (s < 0) v = 0.8 - v; /* le ruban lâche, le haut bascule, puis la feuille suit avec du retard */
+        const dec = etp(v, 0.02, 0.26) * (1 - etp(v, 0.3, 0.72)),
+          q = etp(v, 0.2, 0.8),
+          de = p.pos,
+          ar = devant(p).add(V(0, ph / 2, 0)),
+          vit = Math.sin(cl((v - 0.2) / 0.6) * Math.PI);
+        m.position.lerpVectors(de, ar, q);
+        m.position.y -= Math.sin(q * Math.PI) * 0.22;
+        m.rotation.set(-vit * 0.12, vit * (p.pos.x > 0 ? -0.1 : 0.1), p.rz * (1 - q));
+        souple(g, { dec, tr: -vit * 0.34, on: 0.5 + vit * 1.2, t });
+        if (s > 0) {
+          const w = v - 0.04;
+          ru.visible = w < 0.75;
+          ru.rotation.set(-w * 5, w * 2.2, p.rz + w * 3);
+          ru.position.set(p.pos.x + w * 0.25, p.pos.y + 0.05 - w * w * 7, p.pos.z + 0.05 + w * 0.8);
+        } else if (v < 0.12) poseRuban(p);
+        if (s > 0 ? v >= 0.8 : v <= 0) {
+          if (s > 0) m.visible = false;
+          else {
+            p.an = null;
+            m.position.copy(p.pos);
+            poseRuban(p);
+          }
+        }
+      } else if (m.visible) {
+        const s = surv === p ? 1 : 0;
+        p.h = (p.h || 0) + (s - (p.h || 0)) * (1 - Math.exp(-dt * 10));
+        m.rotation.set(-p.h * 0.07, 0, p.rz);
+        m.position.copy(p.pos);
+        m.position.z += p.h * 0.1;
+        ru.position.z = m.position.z + 0.02;
+        if (!CALME || !p.fixe) {
+          souple(g, {
+            on: CALME ? 0 : 0.28 + souffle * 3.2,
+            tr: souffle * 0.1 * (1 + Math.sin(t * 8 + i * 2)),
+            t: t + i * 1.7,
+          });
+          p.fixe = true;
+        }
+      }
+      const a = p.a;
+      if (!a) continue;
+      const v = t - a.t,
+        o = a.m;
+      o.material.emissive.copy(cS).multiplyScalar(jr * (0.2 + fuite * 0.3));
+      if (CALME) {
+        o.visible = sortie !== null && t - sortie > 1.2;
+        if (!o.visible) continue;
+      }
+      if (sortie !== null && t - sortie > 2.5 && v > PLI + VOL) {
+        /* vol plané dans le ciel de fin */ const s = t * 0.13 + i * 1.32,
+          rx = MOB ? 1.5 : 4.2;
+        o.visible = true;
+        o.scale.setScalar(MOB ? 0.8 : 1);
+        plie(o.geometry, 1, 1, 1);
+        const f = (s) =>
+          V(
+            Math.sin(s) * rx + (MOB ? 0.35 : 4.6),
+            cy + (MOB ? 2.05 : 2.1) + Math.sin(s * 2.1 + i) * (MOB ? 0.3 : 0.6) + (i - 2) * (MOB ? 0.24 : 0.42),
+            -18 + Math.cos(s) * 3.4,
+          );
+        o.position.copy(f(s));
+        tg.copy(f(s + 0.02))
+          .sub(o.position)
+          .normalize();
+        oriente(o, tg, -Math.sin(s) * 0.5);
+        continue;
+      }
+      /* pliage : les coins, le milieu, les ailes */
+      plie(o.geometry, etp(v, 0.12, 0.52), etp(v, 0.58, 0.94), etp(v, 1, 1.36));
+      if (v < PLI) {
+        const q = a.de ? etp(v, -0.2, 0.3) : 1;
+        o.position.copy(a.s);
+        if (a.de && q < 1) o.position.lerpVectors(a.de, a.s, q);
+        o.position.y += Math.sin(v * 4) * 0.03;
+        o.quaternion.identity().slerp(Q0, etp(v, 0, 0.5));
+        o.rotateY(Math.sin(etp(v, 0.55, 1.4) * Math.PI) * 0.55);
+        continue;
+      }
+      const u = cl((v - PLI) / VOL),
+        e = u < 0.14 ? 0.055 * io(u / 0.14) : 0.055 + 0.945 * Math.pow((u - 0.14) / 0.86, 1.55 - 0.35 * u);
+      a.c.getPointAt(e, o.position);
+      a.c.getTangentAt(Math.min(0.999, Math.max(0.09, e)), tg);
+      a.c.getTangentAt(Math.min(1, Math.max(0.09, e) + 0.05), t2);
+      const vir = cl((tg.z * t2.x - tg.x * t2.z) * 3.4, -0.85, 0.85);
+      a.r = (a.r || 0) + (vir - (a.r || 0)) * (1 - Math.exp(-dt * 5));
+      o.position.y += Math.sin(v * 3.1 + i) * 0.05 * u;
+      oriente(o, tg, a.r + Math.sin(v * 2.3 + i) * 0.06);
+      const pr = etp(v, PLI, PLI + 0.42);
+      if (pr < 1) {
+        Q2.copy(o.quaternion);
+        o.quaternion.copy(Q0).slerp(Q2, pr);
+      }
+      if (o.position.z < 3.4 && o.position.z > -1.2) souffle = Math.max(souffle, 1);
+      o.visible = u < 1;
+    }
+    for (const [n, a] of libres.entries()) {
+      const v = t - a.t,
+        o = a.m;
+      plie(o.geometry, etp(v, 0.12, 0.52), etp(v, 0.58, 0.94), etp(v, 1, 1.36));
+      o.material.emissive.copy(cS).multiplyScalar(0.4);
+      if (v < PLI) {
+        o.position.copy(a.s);
+        o.position.y += Math.sin(v * 4) * 0.03;
+        o.quaternion.identity().slerp(Q0, etp(v, 0, 0.5));
+        o.rotateY(Math.sin(etp(v, 0.55, 1.4) * Math.PI) * 0.55);
+        continue;
+      }
+      const u = cl((v - PLI) / VOL),
+        e = u < 0.14 ? 0.055 * io(u / 0.14) : 0.055 + 0.945 * Math.pow((u - 0.14) / 0.86, 1.2),
+        s = t * 0.13 + (n + 5) * 1.32,
+        f = (s) =>
+          V(
+            Math.sin(s) * (MOB ? 1.3 : 3.6) + (MOB ? 0.35 : 4.2),
+            cy + (MOB ? 1.1 : 2.6) + Math.sin(s * 2.1 + n) * 0.4,
+            -18 + Math.cos(s) * 3,
+          );
+      a.c.getPointAt(e, o.position);
+      a.c.getTangentAt(Math.min(0.999, Math.max(0.09, e)), tg);
+      const r = etp(v, PLI + VOL * 0.55, PLI + VOL);
+      if (r > 0) {
+        o.position.lerp(f(s), r);
+        t2.copy(f(s + 0.02))
+          .sub(f(s))
+          .normalize();
+        tg.lerp(t2, r).normalize();
+      }
+      oriente(o, tg, Math.sin(v * 1.7) * 0.3);
+      const pr = etp(v, PLI, PLI + 0.42);
+      if (pr < 1) {
+        Q2.copy(o.quaternion);
+        o.quaternion.copy(Q0).slerp(Q2, pr);
+      }
+    }
+    fuite = vue.fuite = sortie === null ? 0 : elan((t - sortie) / 5);
+    par[0] += (souris[0] - par[0]) * (1 - Math.exp(-dt * 3));
+    par[1] += (souris[1] - par[1]) * (1 - Math.exp(-dt * 3));
+    const v = 1 - fuite,
+      am = CALME ? 0 : v;
+    const mont = etpF(fuite);
+    conf.visible = fuite > 0.45 && !CALME;
+    if (conf.visible) {
+      const o = objC,
+        a = t - sortie;
+      CF.forEach((c, i) => {
+        const y = 1 - ((c[1] + a * 0.035 * c[4]) % 1);
+        o.position.set(c[0] + Math.sin(t * c[4] + c[3]) * 0.5, y * 13 - 4, c[2]);
+        o.rotation.set(t * c[4] * 1.6 + c[3], t * c[4], c[3]);
+        o.scale.setScalar(cl((fuite - 0.45) * 3));
+        o.updateMatrix();
+        conf.setMatrixAt(i, o.matrix);
+      });
+      conf.instanceMatrix.needsUpdate = true;
+    }
+    cam.position.set(par[0] * 0.7 * am, cy + par[1] * 0.26 * am + Math.sin(fuite * Math.PI) * 0.18, mix(D, -3, fuite));
+    cam.rotation.set(
+      ((-par[1] * 0.26) / D) * am + mont * 0.1,
+      ((par[0] * 0.7) / D) * am,
+      Math.sin(fuite * Math.PI) * 0.012,
+    );
+    cam.setViewOffset(W, H, deca[0] * v, deca[1] * v, W, H);
+    cam.updateMatrixWorld();
+    salle.visible = feuilles.visible = fuite < 0.985;
+    vs.copy(soleilM);
+    vs.y += cy;
+    vs.project(cam);
+    uP.s.value.set(cl(vs.x * 0.5 + 0.5, -0.6, 1.6), cl(vs.y * 0.5 + 0.5, -0.6, 1.6));
+    uO.s.value.copy(uP.s.value);
+    uO.c.value.copy(cS);
+    uO.as.value = W / H;
+    uP.f.value = ji(J.raie, k) * mix(1, 0.45, fuite);
+    uP.e.value = fuite;
+    uP.t.value = t % 10;
+    R.setRenderTarget(rtA);
+    R.clear();
+    R.render(dehors, cam);
+    R.clearDepth();
+    R.render(piece, cam);
+    R.setRenderTarget(rtB);
+    R.clear();
+    R.render(cielOcc, ocam);
+    R.shadowMap.enabled = false;
+    R.clearDepth();
+    anneaux.visible = false;
+    dehors.overrideMaterial = noir;
+    R.render(dehors, cam);
+    dehors.overrideMaterial = null;
+    anneaux.visible = true;
+    R.clearDepth();
+    uV.o.value = 1;
+    piece.overrideMaterial = noir;
+    R.render(piece, cam);
+    piece.overrideMaterial = null;
+    uV.o.value = 0;
+    R.shadowMap.enabled = true;
+    R.setRenderTarget(null);
+    R.render(post, ocam);
+  }
+  construit();
+  let av = maintenant(),
+    visible = true;
+  const observeur = new IntersectionObserver((e) => (visible = e[0].isIntersecting));
+  observeur.observe(boite);
+  let lw = boite.clientWidth,
+    lh = boite.clientHeight;
+  const mesureur = new ResizeObserver(() => {
+    if (boite.clientWidth !== lw || Math.abs(boite.clientHeight - lh) > 90) {
+      lw = boite.clientWidth;
+      lh = boite.clientHeight;
+      construit();
+    }
+  });
+  mesureur.observe(boite);
+  /* mode essai : les tests font avancer l'horloge eux-mêmes */
+  if (location.hash === '#essai') {
+    let horloge = maintenant();
+    performance.now = () => horloge * 1000;
+    window.__pas = (dt, n = 1) => {
+      for (let i = 0; i < n; i++) {
+        horloge += dt;
+        image(dt, horloge);
+      }
+    };
+  } else {
+    let n = 0,
+      som = 0,
+      saute = 0;
+    R.setAnimationLoop(() => {
+      const t = maintenant(),
+        dt = Math.min(0.05, t - av);
+      if (!visible) return (av = t);
+      if (lecture && saute++ % 3) return;
+      const reel = t - av;
+      av = t;
+      image(dt, t);
+      /* machine lente : on baisse la définition */ if (!lecture && reel < 0.4) {
+        som += reel;
+        if (++n === 45) {
+          if (som / n > 0.034 && qual > 0.5) {
+            qual *= 0.75;
+            construit();
+          }
+          n = som = 0;
+        }
+      }
+    });
+  }
+
+  return actions;
+}

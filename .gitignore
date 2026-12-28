@@ -1,0 +1,10 @@
+node_modules
+.next
+.netlify
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+tests/resultats.md
+tests/brut.json
