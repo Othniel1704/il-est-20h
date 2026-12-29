@@ -162,7 +162,6 @@ export default function Experience({ ias, film }: Props) {
     setPhase('bureau');
     scrollTo(0, 0);
     scene.current?.raz();
-    son.recommence();
     affiche(0);
   };
 

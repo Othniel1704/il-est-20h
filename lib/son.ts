@@ -2,8 +2,8 @@
  * Le son du site. Tout est fabriqué ici par le code (papier, stylo, avion, horloge, notes), sauf le bruit du
  * chantier, qui est celui du film.
  *
- * L'histoire tient en deux idées : l'horloge du bureau fait tic-tac tant qu'on travaille et se tait quand on rentre,
- * et chaque signature ajoute une note, jusqu'à la mélodie complète.
+ * L'idée : chaque signature ajoute une note, jusqu'à la mélodie complète quand on rentre. Le reste ne s'entend que
+ * si le visiteur fait quelque chose : aucun bruit de fond.
  */
 
 import { PLI, RECUL, TEXTE_FIN } from './rythme.ts';
@@ -171,12 +171,14 @@ export function instruments(c: BaseAudioContext, sortie: AudioNode) {
   };
 
   let sens = 0;
-  /** Un battement d'horloge. `cran` : l'aiguille qui recule, plus sec. */
-  const tic = (t: number, volume = 1, cran = false) => {
-    const aigu = (cran ? 3400 : 2300) * (sens++ % 2 ? 1 : 0.8);
-    const { g } = joue(souffle, t, 0, { chaine: [filtre('bandpass', aigu, 5)], duree: 0.05, salle: cran ? 0 : 0.12 });
-    g.gain.setValueAtTime((cran ? 2.4 : 1.9) * volume, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + (cran ? 0.018 : 0.034));
+  /** L'aiguille de l'horloge recule d'un cran. */
+  const cran = (t: number, volume = 1) => {
+    const { g } = joue(souffle, t, 0, {
+      chaine: [filtre('bandpass', 3400 * (sens++ % 2 ? 1 : 0.8), 5)],
+      duree: 0.05,
+    });
+    g.gain.setValueAtTime(2.4 * volume, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
   };
 
   /** Le stylo : il ne s'entend que quand la main bouge. */
@@ -205,7 +207,7 @@ export function instruments(c: BaseAudioContext, sortie: AudioNode) {
     for (const f of [130.81, 196]) note(f, t + 0.78, 0.5);
   };
 
-  return { papier, pli, decolle, envol, note, tampon, tic, plume, finale, joue };
+  return { papier, pli, decolle, envol, note, tampon, cran, plume, finale, joue };
 }
 
 let c: AudioContext | null = null;
@@ -213,7 +215,6 @@ let jeu: ReturnType<typeof instruments> | null = null;
 let volume: GainNode | null = null;
 let actif = true;
 let geste = false;
-let travail = true;
 let fichier = '';
 let chantier: AudioBuffer | null = null;
 let enCours: ReturnType<ReturnType<typeof instruments>['joue']> | null = null;
@@ -246,10 +247,6 @@ export const son = {
     borne.ratio.value = 6;
     volume.connect(borne).connect(c.destination);
     jeu = instruments(c, volume);
-    setInterval(() => {
-      const loin = document.hidden || scrollY > innerHeight * 0.6;
-      if (pret() && travail && !loin && c!.state === 'running') jeu!.tic(maintenant(), 0.5);
-    }, 1000);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) c!.suspend();
       else if (actif && geste) c!.resume();
@@ -308,17 +305,13 @@ export const son = {
   cran() {
     if (!pret() || c!.currentTime - dernierCran < 0.05) return;
     dernierCran = c!.currentTime;
-    jeu!.tic(maintenant(), 0.3, true);
+    jeu!.cran(maintenant(), 0.3);
   },
-  /** On sort du bureau : l'horloge se tait. */
+  /** On sort du bureau : un souffle d'air, puis la mélodie complète. */
   rentre(anime: boolean) {
-    travail = false;
     if (!pret()) return;
     if (anime) jeu!.envol(maintenant() + 0.3, 0.7);
     jeu!.finale(maintenant() + (anime ? TEXTE_FIN - 0.2 : 0));
-  },
-  recommence() {
-    travail = true;
   },
   /** Le film joue à partir de `depart` secondes, ou s'arrête (null). Le bruit suit l'image. */
   chantier(depart: number | null) {

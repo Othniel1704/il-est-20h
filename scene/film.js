@@ -85,7 +85,7 @@ export async function creeFilm({ THREE, dehors, cam, J, ji, V, C, cl, mix, CALME
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 void main(){vec2 q=vec2((u.x+(l-1.)*.5)/l,(u.y+1.)/3.);vec3 fixe=mix(texture2D(n,q).rgb,texture2D(j,q).rgb,k);
 vec3 film=lin(texture2D(v,clamp(u,.002,.998)).rgb);float h=max(u.y-1.,-u.y);if(l>1.)h=max(h,max(u.x-1.,-u.x)*1.5);
-gl_FragColor=vec4(mix(fixe,film,e*(1.-smoothstep(-.12,-.005,h))),1.);}`,
+gl_FragColor=vec4(mix(fixe,film,e*(1.-smoothstep(-.12,-.005,h)))*.35,1.);}`,
     }),
   );
   ecran.renderOrder = -9;

@@ -21,6 +21,8 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
   ]);
   const boite = cadre,
     R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  /* la relecture des erreurs oblige la page à attendre la carte graphique à chaque programme */
+  R.debug.checkShaderErrors = false;
   R.shadowMap.enabled = true;
   R.shadowMap.type = film ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   R.autoClear = false;
@@ -125,7 +127,9 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
   piece.add(face, face.target);
   const soleil = new THREE.DirectionalLight(0xffc27a, 0);
   soleil.castShadow = true;
-  soleil.shadow.mapSize.setScalar(innerWidth < 861 ? 1024 : 2048);
+  soleil.shadow.mapSize.setScalar(1024);
+  /* son ombre n'est calculée que s'il brille : voir image() */
+  soleil.shadow.autoUpdate = false;
   soleil.shadow.bias = -0.0005;
   soleil.shadow.normalBias = 0.02;
   {
@@ -142,6 +146,24 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
   /* la lumière qui rebondit dans la pièce : un aplat, bien plus rapide à préparer que de vrais reflets */
   const ambiance = new THREE.AmbientLight(0xffffff, 0);
   piece.add(ambiance);
+  /* l'image est stockée en 8 bits, trois fois trop sombre, puis remontée à la fin (voir maquette) : la lampe garde ses
+     hautes lumières. Le film fait la même division dans son propre programme */
+  if (!rayons)
+    THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace(
+      'vec4( outgoingLight,',
+      'vec4( outgoingLight * 0.35,',
+    );
+  /* ombres douces : 9 lectures par point au lieu de 17. Les bords gardent le même étalement */
+  if (!rayons)
+    THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+      /shadow = \([^;]*?\) \* \( 1\.0 \/ 17\.0 \);/,
+      `shadow = 0.0;
+for (int i = 0; i < 9; i++)
+  shadow += texture2DCompare(shadowMap, shadowCoord.xy + vec2(float(i % 3) - 1.0, float(i / 3) - 1.0) * 0.8 * dy1, shadowCoord.z);
+shadow /= 9.0;`,
+    );
+  /* le film est un simple écran posé derrière la vitre : il se dessine avec le bureau, en un seul passage */
+  if (!rayons) piece.add(monde);
   const tMur = tuile(
     512,
     512,
@@ -211,7 +233,7 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
       depthWrite: false,
       side: THREE.DoubleSide,
       vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 v;uniform vec3 a,b;uniform float o,j;void main(){vec3 c=mix(a,b,v.y);float r=smoothstep(.12,.1,abs(v.x+v.y*.35-.75))+.6*smoothstep(.05,.04,abs(v.x+v.y*.35-.98));vec3 l=vec3(1.,.6,.25)*exp(-length((v-vec2(.45,.12))*vec2(1.,1.7))*7.)*(1.-j*.8);gl_FragColor=vec4((c*(.8+r*.6)+l*1.4)*(1.-o),.26+r*.2+l.r*.4);}`,
+      fragmentShader: `varying vec2 v;uniform vec3 a,b;uniform float o,j;void main(){vec3 c=mix(a,b,v.y);float r=smoothstep(.12,.1,abs(v.x+v.y*.35-.75))+.6*smoothstep(.05,.04,abs(v.x+v.y*.35-.98));vec3 l=vec3(1.,.6,.25)*exp(-length((v-vec2(.45,.12))*vec2(1.,1.7))*7.)*(1.-j*.8);gl_FragColor=vec4((c*(.8+r*.6)+l*1.4)*(1.-o)*${rayons ? '1.' : '.35'},.26+r*.2+l.r*.4);}`,
     }),
     mAmp = new THREE.MeshBasicMaterial({ color: '#ffd9a0' }),
     mCasque = st('#FFB01F', 0.3),
@@ -257,6 +279,8 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     rtA,
     rtB,
     qual = 1,
+    /* vrai sur une machine lente : lissage réduit */
+    sobre = false,
     bati = false;
   /* texture d'une feuille : griffonnée, puis propre et signée */
   /** Le papier de la vitre, ou le document signé (`signe`), où il ne manque plus que la signature. */
@@ -467,13 +491,23 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     return m;
   };
 
+  /** Le lissage des bords. C'est lui qu'on réduit en premier sur une machine lente, avant la définition. */
+  const lissage = () => (sobre || Math.min(devicePixelRatio || 1, 2) >= 2 ? 2 : 4);
   /** La définition de l'image, seule : elle peut baisser en route sans rien reconstruire. */
   function taille() {
     const dpr0 = Math.min(devicePixelRatio || 1, W <= 860 ? 2 : 1.6),
       dpr = dpr0 * qual;
     R.setPixelRatio(dpr);
     R.setSize(W, H, false);
-    rtA ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: dpr0 >= 2 ? 2 : 4 });
+    rtA ??= new THREE.WebGLRenderTarget(1, 1, {
+      /* en 8 bits, l'image pèse deux fois moins lourd qu'en 16. La vue 3D garde ses hautes lumières, le film non */
+      ...(rayons ? { type: THREE.HalfFloatType } : { colorSpace: THREE.SRGBColorSpace }),
+      samples: lissage(),
+    });
+    if (rtA.samples !== lissage()) {
+      rtA.dispose();
+      rtA.samples = lissage();
+    }
     rtA.setSize((W * dpr) | 0, (H * dpr) | 0);
     uP.a.value = rtA.texture;
     if (!rayons) return;
@@ -703,7 +737,7 @@ float h(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
 vec3 maquette(){float z=m*(smoothstep(.17,.5,abs(v.y-.42)))*9.;if(z<.6)return texture2D(a,v).rgb;vec3 c=vec3(0.);float g=h(gl_FragCoord.xy)*6.28;
 for(int i=0;i<14;i++){float q=sqrt((float(i)+.5)/14.),w=float(i)*2.39996+g;c+=min(texture2D(a,clamp(v+vec2(cos(w),sin(w))*q*z*p,.001,.999)).rgb,vec3(3.));}return c/14.;}
 #else
-vec3 maquette(){return texture2D(a,v).rgb;}
+vec3 maquette(){return texture2D(a,v).rgb/.35;}
 #endif
 void main(){vec3 c=maquette();
 #ifdef RAYONS
@@ -1199,11 +1233,16 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
       Math.abs(souris[0] - par[0]) + Math.abs(souris[1] - par[1]) > 0.01 ||
       papiers.some((p) => p.an || (p.a && t - p.a.t < PLI + VOL));
     /* les ombres ne sont recalculées que si quelque chose a bougé. Au repos, une fois sur quatre suffit */
-    if (!rayons && (bouge || images++ % 4 === 0)) R.shadowMap.needsUpdate = true;
+    if (rayons || bouge || images++ % 4 === 0) {
+      R.shadowMap.needsUpdate = true;
+      soleil.shadow.needsUpdate = soleil.intensity > 0.02;
+    }
     R.setRenderTarget(rtA);
     R.clear();
-    R.render(dehors, cam);
-    R.clearDepth();
+    if (rayons) {
+      R.render(dehors, cam);
+      R.clearDepth();
+    }
     R.render(piece, cam);
     if (rayons) {
       R.setRenderTarget(rtB);
@@ -1238,8 +1277,8 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     p.av.position.set(0, cy, 1);
     vols.add(p.av);
   }
-  R.shadowMap.needsUpdate = true;
-  R.render(dehors, cam);
+  R.shadowMap.needsUpdate = soleil.shadow.needsUpdate = true;
+  if (rayons) R.render(dehors, cam);
   R.render(piece, cam);
   for (const p of papiers) {
     p.av.visible = false;
@@ -1284,8 +1323,8 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
       if (!visible) return (av = t);
       /* derrière une feuille ouverte, une image sur six suffit, une fois le papier arrivé */
       if (lecture && t - luDepuis > DECROCHE + 0.3 && saute++ % 6) return;
-      /* au repos, une image sur deux : le téléphone chauffe moins et garde sa vitesse pour les animations */
-      if (!bouge && saute++ % 2) return;
+      /* au repos, une image sur deux, ou sur cinq si la machine est lente : elle garde sa vitesse pour les animations */
+      if (!bouge && saute++ % (sobre ? 5 : 2)) return;
       av = t;
       const suivi = bouge;
       image(Math.min(0.05, reel), t);
@@ -1303,11 +1342,15 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
       if (paliers >= 2 && m > depart * 0.93) {
         /* baisser n'a rien changé (économie d'énergie : 30 images par seconde) : on rend la netteté */
         qual = 1;
+        sobre = false;
         paliers = -1;
-      } else if (R.getPixelRatio() * 0.78 >= 0.7) {
-        depart ||= m;
+      } else if (!sobre) {
+        depart = m;
         paliers++;
-        qual *= 0.78;
+        sobre = true;
+      } else if (R.getPixelRatio() * 0.85 >= 0.8) {
+        paliers++;
+        qual *= 0.85;
       } else return;
       taille();
       froid = 6;
