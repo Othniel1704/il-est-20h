@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { motsDe } from '../lib/ia/mots.ts';
 import type { Presentation } from '../lib/ia/types.ts';
 import { PAPIERS, type IdPapier } from '../lib/papiers.ts';
+import { son } from '../lib/son.ts';
 
 const CONTACT = 'https://axem-ia.fr/contact';
 
@@ -44,9 +45,16 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
         </h2>
         <fieldset id="papiers">
           <legend className="lu">Choisissez un papier</legend>
-          {PAPIERS.map((x) => (
+          {PAPIERS.map((x, i) => (
             <label key={x.id}>
-              <input type="radio" name="papier" value={x.id} checked={x.id === id} onChange={() => setId(x.id)} />
+              <input
+                type="radio"
+                name="papier"
+                value={x.id}
+                checked={x.id === id}
+                onChange={() => setId(x.id)}
+                onClick={() => son.touche(i)}
+              />
               <span>{x.nom}</span>
             </label>
           ))}

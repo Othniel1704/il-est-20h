@@ -1288,7 +1288,8 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
   commence();
   let av = maintenant(),
     visible = true;
-  const observeur = new IntersectionObserver((e) => (visible = e[0].isIntersecting));
+  /* sur une machine occupée, plusieurs avis arrivent d'un coup : seul le dernier est vrai */
+  const observeur = new IntersectionObserver((e) => (visible = e[e.length - 1].isIntersecting));
   observeur.observe(boite);
   let lw = boite.clientWidth,
     lh = boite.clientHeight;
