@@ -297,15 +297,9 @@ export const son = {
     jeu!.envol(t + PLI, fort);
     jeu!.note(f, t + RECUL);
   },
-  /** Une réponse choisie. */
+  /** Une réponse ou un papier choisi : un petit coup sec. */
   choix() {
     if (pret()) jeu!.tampon(maintenant(), 0.45);
-  },
-  /** Un bouton de papier, sous la scène : chacun a sa note, de gauche à droite. `rang` : de 0 à 4. */
-  touche(rang: number) {
-    if (!pret()) return;
-    jeu!.papier(maintenant(), 0.45);
-    jeu!.note(NOTES[rang % NOTES.length]!, maintenant() + 0.02, 0.75);
   },
   /** L'aiguille recule d'un cran. */
   cran() {

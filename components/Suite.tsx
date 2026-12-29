@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { motsDe } from '../lib/ia/mots.ts';
+import { destinataire } from '../lib/ia/mots.ts';
 import type { Presentation } from '../lib/ia/types.ts';
 import { PAPIERS, type IdPapier } from '../lib/papiers.ts';
 import { son } from '../lib/son.ts';
@@ -15,14 +15,13 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
   const [id, setId] = useState<IdPapier>(premier);
   const [copie, setCopie] = useState('Copier mon plan');
   const p = PAPIERS.find((x) => x.id === id)!;
-  const mots = motsDe(ias);
 
   const copiePlan = async () => {
     const texte = [
       `Mon premier papier à confier à l'IA : ${p.nom}`,
       '',
       `Pour démarrer : ${p.il}`,
-      `Claude prépare : ${p.ia}`,
+      `L'IA prépare : ${p.ia}`,
       `Je garde : ${p.vous}`,
       `On mesure : ${p.mesure}`,
       '',
@@ -45,7 +44,7 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
         </h2>
         <fieldset id="papiers">
           <legend className="lu">Choisissez un papier</legend>
-          {PAPIERS.map((x, i) => (
+          {PAPIERS.map((x) => (
             <label key={x.id}>
               <input
                 type="radio"
@@ -53,7 +52,7 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
                 value={x.id}
                 checked={x.id === id}
                 onChange={() => setId(x.id)}
-                onClick={() => son.touche(i)}
+                onClick={() => son.choix()}
               />
               <span>{x.nom}</span>
             </label>
@@ -65,7 +64,7 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
             <p>{p.il}</p>
           </article>
           <article>
-            <h3>Claude prépare</h3>
+            <h3>L’IA prépare</h3>
             <p>{p.ia}</p>
           </article>
           <article>
@@ -82,8 +81,7 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
         <div id="appel">
           <div>
             <p>
-              Essayez avec une vraie note à vous. {mots.sujet} la met au propre en direct, et rien n’est préparé à
-              l’avance.
+              Essayez avec une vraie note à vous. L’IA la met au propre en direct, et rien n’est préparé à l’avance.
             </p>
             <button onClick={ecrire}>Écrire ma note</button>
           </div>
@@ -92,18 +90,18 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
       <section id="regle">
         <div className="in">
           <h2>
-            Claude prépare, vous vérifiez <i>et vous signez.</i>
+            L’IA prépare, vous vérifiez <i>et vous signez.</i>
           </h2>
           <p>
-            Ici, chaque papier fait gagner 30 minutes : c&apos;est une histoire. Chez vous, AXEM chronomètre
-            d&apos;abord vos vrais dossiers. On parle de gain ensuite.
+            Ici, chaque papier fait gagner 30 minutes : c’est une histoire. Chez vous, AXEM IA chronomètre d’abord vos
+            vrais dossiers. On parle de gain ensuite.
           </p>
         </div>
       </section>
       <section id="suivi">
         <div className="in">
           <h2>
-            AXEM s&apos;en occupe <i>avec vous.</i>
+            AXEM IA s’en occupe <i>avec vous.</i>
           </h2>
           <ol>
             <li>
@@ -115,7 +113,7 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
             </li>
             <li>
               <b className="serif">On branche</b>
-              <p>Claude travaille avec vos modèles, vos prix et vos outils actuels. Rien ne part sans votre accord.</p>
+              <p>AXEM IA relie l’IA à vos modèles, vos prix et vos outils actuels. Rien ne part sans votre accord.</p>
             </li>
             <li>
               <b className="serif">On forme</b>
@@ -135,16 +133,16 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
             </button>
           </div>
           <footer>
-            Création de Konan Kouakou pour l&apos;épreuve « Carte blanche » d&apos;AXEM IA. Ce n&apos;est pas une page
-            officielle d&apos;AXEM.{' '}
+            Création de Konan Kouakou pour l’épreuve « Carte blanche » d’AXEM IA. Ce n’est pas une page officielle
+            d’AXEM IA.{' '}
             {ias.length > 0 ? (
               <>
                 Clients, chantiers et montants des cinq premiers papiers sont inventés, et ces documents ont été
-                préparés à l&apos;avance. Seul le sixième, le vôtre, est rédigé en direct : votre note est envoyée à{' '}
-                {mots.destinataire}. Ce site ne la garde pas.
+                préparés à l’avance. Seul le sixième, le vôtre, est rédigé en direct : votre note est envoyée à{' '}
+                {destinataire(ias)}. Ce site ne la garde pas.
               </>
             ) : (
-              <>Clients, chantiers et montants sont inventés, et les documents ont été préparés à l&apos;avance.</>
+              <>Clients, chantiers et montants sont inventés, et les documents ont été préparés à l’avance.</>
             )}{' '}
             Votre signature reste sur votre écran.
             {film && <> Le film de la maquette et le bruit du chantier ont été créés avec Gemini et Google Flow.</>}

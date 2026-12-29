@@ -59,7 +59,7 @@ export default function Feuille({ papier, visible, signature, ferme, signee }: P
         <Page doc={ecrit ? papier.doc(choix) : null} vu={repondu} anime={etape === 0 ? 'decale' : undefined} />
       </div>
       <div id="bas">
-        {etape === 0 && <div id="prep">Claude met votre note au propre</div>}
+        {etape === 0 && <div id="prep">L’IA met votre note au propre</div>}
         {etape === 1 && (
           <div id="doute">
             <p>

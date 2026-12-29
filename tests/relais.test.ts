@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { iasDisponibles, presentations } from '../lib/ia/index.ts';
-import { motsDe } from '../lib/ia/mots.ts';
+import { destinataire } from '../lib/ia/mots.ts';
 import { ErreurIA, type IA } from '../lib/ia/types.ts';
 import { explique } from '../lib/pannes.ts';
 import { redige, type Evenement } from '../lib/redige.ts';
@@ -79,14 +79,14 @@ test('l’ordre des IA dépend des clés, et la page ne reçoit jamais une clé'
   assert.doesNotMatch(JSON.stringify([presentations(), iasDisponibles()]), /secret/);
 });
 
-test('la page ne dit « Claude » que si c’est Claude', () => {
+test('la page dit à qui part vraiment la note du visiteur', () => {
   const [c, g] = [
     { id: 'claude', nom: 'Claude', chez: '' },
     { id: 'groq', nom: 'GPT-OSS', chez: '' },
   ] as const;
-  assert.equal(motsDe([c]).sujet, 'Claude');
-  assert.doesNotMatch(JSON.stringify(motsDe([g])), /Claude/);
-  assert.match(motsDe([c, g]).destinataire, /Claude.*Groq/);
+  assert.match(destinataire([c]), /^Claude, d’Anthropic$/);
+  assert.doesNotMatch(destinataire([g]), /Claude/);
+  assert.match(destinataire([c, g]), /Claude.*Groq/);
 });
 
 test('les messages d’erreur ne montrent jamais la clé', () => {

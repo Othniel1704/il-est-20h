@@ -7,7 +7,7 @@ export type Papier = {
   nom: string;
   /** Ce que le patron a griffonné. */
   note: string;
-  /** Le doute que Claude signale, et les deux réponses possibles. */
+  /** Le doute que l'IA signale, et les deux réponses possibles. */
   question: string;
   choix: [string, string];
   parDefaut: 0 | 1;

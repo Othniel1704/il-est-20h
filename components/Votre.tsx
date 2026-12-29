@@ -5,7 +5,7 @@ import { calme } from '../lib/courbes.ts';
 import type { Document } from '../lib/document.ts';
 import { EXEMPLES } from '../lib/exemples.ts';
 import { LONGUEUR_MAX, LONGUEUR_MIN, nombresDe } from '../lib/garde-fous.ts';
-import { motsDe } from '../lib/ia/mots.ts';
+import { destinataire } from '../lib/ia/mots.ts';
 import type { Presentation } from '../lib/ia/types.ts';
 import type { Evenement } from '../lib/redige.ts';
 import { A_CHIFFRER, enDocument, lisMontant, tranche, type Corrigee } from '../lib/reponse.ts';
@@ -25,21 +25,19 @@ type Props = {
   signee(traits: Trait[], doc: Document): void;
 };
 
-const messages = (sujet: string): Record<string, string> => ({
-  pas_une_note: `${sujet} n’a pas reconnu une note de travail. Essayez avec un devis, une relance ou un compte rendu.`,
+const MESSAGES: Record<string, string> = {
+  pas_une_note: 'L’IA n’a pas reconnu une note de travail. Essayez avec un devis, une relance ou un compte rendu.',
   longueur: `Il faut une note de ${LONGUEUR_MIN} à ${LONGUEUR_MAX} caractères.`,
   trop: 'Beaucoup d’essais en peu de temps. Réessayez dans dix minutes.',
-  illisible: `${sujet} n’a pas réussi à lire cette note. Réessayez, ou écrivez-la autrement.`,
-  pause: `${sujet} ne répond pas en ce moment. Votre note est toujours là.`,
+  illisible: 'L’IA n’a pas réussi à lire cette note. Réessayez, ou écrivez-la autrement.',
+  pause: 'L’IA ne répond pas en ce moment. Votre note est toujours là.',
   sature: 'Il y a beaucoup de monde en ce moment. Attendez une minute, votre note est toujours là.',
-});
+};
 
 /** Le sixième papier : la note du visiteur, rédigée en direct par l'IA branchée. */
 export default function Votre({ ias, signature, ferme, signee }: Props) {
   const [vue, setVue] = useState<'ecrire' | 'redige' | 'doute' | 'complete' | 'signe'>('ecrire');
   const [note, setNote] = useState('');
-  const mots = motsDe(ias);
-  const MESSAGES = messages(mots.sujet);
   const [erreur, setErreur] = useState('');
   const [brouillon, setBrouillon] = useState<Document | null>(null);
   const [reponse, setReponse] = useState<Corrigee | null>(null);
@@ -181,8 +179,7 @@ export default function Votre({ ias, signature, ferme, signee }: Props) {
         >
           <h3>Et le vôtre ?</h3>
           <p>
-            Écrivez une note comme en sortant d’un chantier. Cette fois, rien n’est préparé : {mots.milieu} rédige en
-            direct.
+            Écrivez une note comme en sortant d’un chantier. Cette fois, rien n’est préparé : l’IA rédige en direct.
           </p>
           <textarea
             aria-label="Votre note"
@@ -210,7 +207,7 @@ export default function Votre({ ias, signature, ferme, signee }: Props) {
           )}
           <div className="pied">
             <small>
-              Sans vrai nom ni donnée client. La note est envoyée à {mots.destinataire}. Ce site ne la garde pas.
+              Sans vrai nom ni donnée client. La note est envoyée à {destinataire(ias)}. Ce site ne la garde pas.
             </small>
             <button className="bouton" disabled={longueur < LONGUEUR_MIN}>
               Mettre au propre
@@ -236,7 +233,7 @@ export default function Votre({ ias, signature, ferme, signee }: Props) {
   const manque = doc?.lignes.filter((l) => l.saisie === 'montant' && l.valeur === A_CHIFFRER).length ?? 0;
   return (
     <>
-      <Etapes sujet={auteur || vue === 'redige' ? mots.sujet : 'Claude'} active={etape} ferme={ferme} />
+      <Etapes active={etape} ferme={ferme} />
       <div id="note" className={vue === 'redige' && !doc ? 'grand' : undefined}>
         {note}
       </div>
@@ -250,7 +247,7 @@ export default function Votre({ ias, signature, ferme, signee }: Props) {
         {vue === 'redige' && doc && !dUnCoup && <span className="curseur" />}
       </Page>
       <div id="bas">
-        {vue === 'redige' && <div id="prep">{doc ? `${mots.sujet} rédige` : `${mots.sujet} lit votre note`}</div>}
+        {vue === 'redige' && <div id="prep">{doc ? 'L’IA rédige' : 'L’IA lit votre note'}</div>}
         {vue === 'doute' && doute && (
           <div id="doute">
             {aVerifier.length > 0 && (

@@ -8,7 +8,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'Il est 20 h',
   description:
-    'Il est 20 h, le chantier est fini, pas vous. Claude prépare, vous vérifiez, vous signez, et vous rentrez chez vous.',
+    'Il est 20 h, le chantier est fini, pas vous. L’IA prépare, vous vérifiez, vous signez, et vous rentrez chez vous.',
   robots: { index: false, follow: false },
 };
 

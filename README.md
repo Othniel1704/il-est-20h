@@ -2,11 +2,11 @@
 
 > Il est 20 h. Le chantier est fini. Pas vous.
 
-Une expérience de deux minutes pour montrer à un dirigeant du bâtiment ce que l'IA change dans sa journée. Cinq papiers cachent la fenêtre de son bureau. Il en touche un, Claude le prépare et signale un doute, il vérifie, il signe : le papier part en avion et l'horloge recule d'une demi-heure. À 17 h 30, il rentre chez lui.
+Une expérience de deux minutes pour montrer à un dirigeant du bâtiment ce que l'IA change dans sa journée. Cinq papiers cachent la fenêtre de son bureau. Il en touche un, l'IA le prépare et signale un doute, il vérifie, il signe : le papier part en avion et l'horloge recule d'une demi-heure. À 17 h 30, il rentre chez lui.
 
 Puis vient le sixième papier : **le sien**. Il écrit sa propre note, et l'IA branchée la met au propre en direct.
 
-Création de Konan Kouakou pour l'épreuve « Carte blanche » d'AXEM IA, écrite avec Claude. Ce n'est pas une page officielle d'AXEM.
+Création de Konan Kouakou pour l'épreuve « Carte blanche » d'AXEM IA, écrite avec Claude. Ce n'est pas une page officielle d'AXEM IA.
 
 ## Lancer le projet
 
@@ -98,7 +98,7 @@ Le film montre une maquette de maison, de la nuit au jour. Il a été créé ave
 
 ## Le son
 
-Aucun bruit de fond : on n'entend que ce que le visiteur fait. Chaque signature ajoute une note, et la mélodie est complète à 17 h 30. Sous la scène, chacun des cinq boutons de papier joue une de ces notes. Le papier, le stylo, le tampon, le pliage, l'avion, l'horloge et les notes sont fabriqués par le code dans `lib/son.ts` : aucun fichier, aucun droit à demander. Seul le bruit du chantier est un fichier, calé sur l'image du film.
+Aucun bruit de fond : on n'entend que ce que le visiteur fait. Chaque signature ajoute une note, et la mélodie est complète à 17 h 30. Le papier, le stylo, le tampon, le pliage, l'avion, l'horloge et les notes sont fabriqués par le code dans `lib/son.ts` : aucun fichier, aucun droit à demander. Seul le bruit du chantier est un fichier, calé sur l'image du film.
 
 Le son commence au premier contact, comme les navigateurs l'imposent. Le bouton en haut à droite le coupe, et ce choix est retenu.
 

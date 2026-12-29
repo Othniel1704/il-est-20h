@@ -1,12 +1,12 @@
-const ETAPES = ['Vous vérifiez', 'Vous signez'];
+const ETAPES = ['L’IA prépare', 'Vous vérifiez', 'Vous signez'];
 
-type Props = { active: number; ferme(): void; /** Qui prépare le document. */ sujet?: string };
+type Props = { active: number; ferme(): void };
 
-export default function Etapes({ active, ferme, sujet = 'Claude' }: Props) {
+export default function Etapes({ active, ferme }: Props) {
   return (
     <header>
       <ol id="etapes">
-        {[`${sujet} prépare`, ...ETAPES].map((nom, i) => (
+        {ETAPES.map((nom, i) => (
           <li key={nom} className={i === active ? 'on' : undefined} aria-current={i === active ? 'step' : undefined}>
             {nom}
           </li>
