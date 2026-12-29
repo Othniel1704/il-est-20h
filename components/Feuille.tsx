@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { calme } from '../lib/courbes.ts';
 import type { Papier } from '../lib/papiers.ts';
 import type { Trait } from '../lib/signature.ts';
+import { son } from '../lib/son.ts';
 import Etapes from './Etapes.tsx';
 import Page from './Page.tsx';
 import Signature from './Signature.tsx';
@@ -40,6 +41,7 @@ export default function Feuille({ papier, visible, signature, ferme, signee }: P
 
   const repond = (c: 0 | 1) => {
     setChoix(c);
+    son.choix();
     corps.current?.querySelector('mark')?.scrollIntoView({ block: 'nearest' });
     dans(60, () => setRepondu(true));
     dans(560, () => setEtape(2));

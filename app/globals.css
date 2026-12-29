@@ -111,6 +111,32 @@ a.nu {
 #scene button {
   pointer-events: auto;
 }
+/* le bouton du son, en haut à droite */
+#scene #son {
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  right: max(6px, calc(5vw - 14px));
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+  color: var(--creme);
+}
+#son svg {
+  width: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 4px #0b0d12a0);
+}
+#son path:first-child {
+  fill: currentColor;
+}
 #intro {
   left: 5vw;
   right: 5vw;

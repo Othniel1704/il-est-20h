@@ -1,7 +1,13 @@
 import type { Papier } from '../lib/papiers.ts';
 import type { Trait } from '../lib/signature.ts';
 
-export type Film = { video: string; nuit: string; jour: string };
+export type Film = {
+  video: string;
+  nuit: string;
+  jour: string;
+  /** Prévenu quand le film joue, avec la seconde de départ, et quand il s'arrête (null). */
+  bruit?(depart: number | null): void;
+};
 
 export type Scene = {
   /** Vrai si la fenêtre montre le film, faux si c'est la maquette en 3D. */

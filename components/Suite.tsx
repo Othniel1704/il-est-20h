@@ -139,7 +139,7 @@ export default function Suite({ ias, film, premier, ecrire, recommence }: Props)
               <>Clients, chantiers et montants sont inventés, et les documents ont été préparés à l&apos;avance.</>
             )}{' '}
             Votre signature reste sur votre écran.
-            {film && <> Le film de la maquette a été créé avec Gemini et Google Flow.</>}
+            {film && <> Le film de la maquette et le bruit du chantier ont été créés avec Gemini et Google Flow.</>}
           </footer>
         </div>
       </section>

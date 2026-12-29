@@ -6,6 +6,7 @@ import { enTexte, type Document } from '../lib/document.ts';
 import type { Presentation } from '../lib/ia/types.ts';
 import { heureApres, PAPIERS, RESTE, type IdPapier } from '../lib/papiers.ts';
 import { PARAPHE, trace, type Trait } from '../lib/signature.ts';
+import { son } from '../lib/son.ts';
 import type { Scene } from '../scene/bureau.js';
 import Feuille from './Feuille.tsx';
 import Suite from './Suite.tsx';
@@ -25,7 +26,12 @@ type Props = {
 /** Un film plus étroit pour les téléphones : la même image, recadrée. */
 const FILM = (etroit: boolean) => {
   const s = etroit ? '-tel' : '';
-  return { video: `/film/film${s}.mp4`, nuit: `/film/nuit${s}.webp`, jour: `/film/jour${s}.webp` };
+  return {
+    video: `/film/film${s}.mp4`,
+    nuit: `/film/nuit${s}.webp`,
+    jour: `/film/jour${s}.webp`,
+    bruit: son.chantier,
+  };
 };
 
 export default function Experience({ ias, film }: Props) {
@@ -50,8 +56,11 @@ export default function Experience({ ias, film }: Props) {
   const [signature, setSignature] = useState<Trait[] | null>(null);
   const [envoye, setEnvoye] = useState<Document | null>(null);
   const [copie, setCopie] = useState('');
+  const [sonore, setSonore] = useState(true);
 
   const reste = N - signes.length;
+  /** Faux quand rien ne bouge à l'écran : le son n'attend pas une animation qui n'existe pas. */
+  const anime = () => !calme() && scene.current !== null;
 
   const dans = useCallback((ms: number, f: () => void) => {
     const m = setTimeout(() => {
@@ -63,7 +72,9 @@ export default function Experience({ ias, film }: Props) {
 
   const affiche = useCallback((k: number) => {
     const t = heureApres(k);
-    if (cadran.current && cadran.current.textContent !== t) cadran.current.textContent = t;
+    if (!cadran.current || cadran.current.textContent === t) return;
+    cadran.current.textContent = t;
+    son.cran();
   }, []);
 
   /* --- ouvrir et reposer --- */
@@ -72,6 +83,8 @@ export default function Experience({ ias, film }: Props) {
     if (ouverte || auto || (id !== 'votre' && signes.includes(id))) return;
     if (id === 'votre') scene.current?.lire(true);
     else scene.current?.decroche(id);
+    if (id === 'votre') son.papier();
+    else son.decolle();
     /* une note en cours d'écriture n'est pas perdue si on referme la feuille par erreur */
     setOuverture((o) => (id === 'votre' && o?.id === 'votre' && !envoye ? o : { cle: (o?.cle ?? 0) + 1, id }));
     setOuverte(true);
@@ -92,6 +105,7 @@ export default function Experience({ ias, film }: Props) {
     if (!ouverte || !ouverture) return;
     if (ouverture.id === 'votre') scene.current?.lire(false);
     else scene.current?.raccroche(ouverture.id);
+    son.papier();
     cache();
   };
 
@@ -101,6 +115,7 @@ export default function Experience({ ias, film }: Props) {
     setPhase('part');
     setAuto(false);
     scene.current?.sort();
+    son.rentre(anime());
     dans(calme() || !scene.current ? 0 : 3700, () => setPhase('libre'));
   };
 
@@ -109,6 +124,7 @@ export default function Experience({ ias, film }: Props) {
     if (traits) setSignature(traits);
     scene.current?.envole(id, traits ?? signature ?? PARAPHE);
     const total = signes.includes(id) ? signes.length : signes.length + 1;
+    son.part(total, anime());
     setSignes((s) => (s.includes(id) ? s : [...s, id]));
     if (total === N) dans(calme() || !scene.current ? 200 : 3500, rentre);
   };
@@ -119,6 +135,7 @@ export default function Experience({ ias, film }: Props) {
     file.forEach((id, i) =>
       dans(calme() ? 0 : i * 950, () => {
         scene.current?.envole(id, signature ?? PARAPHE);
+        son.part(signes.length + i + 1, anime(), 0.6);
         setSignes((s) => [...s, id]);
         if (i === file.length - 1) dans(calme() || !scene.current ? 200 : 3500, rentre);
       }),
@@ -132,6 +149,7 @@ export default function Experience({ ias, film }: Props) {
     setCopie('');
     scrollTo({ top: 0, behavior: calme() ? 'auto' : 'smooth' });
     scene.current?.envoleLibre(doc.titre, traits);
+    son.part(N, anime());
   };
 
   const recommence = () => {
@@ -142,6 +160,7 @@ export default function Experience({ ias, film }: Props) {
     setPhase('bureau');
     scrollTo(0, 0);
     scene.current?.raz();
+    son.recommence();
     affiche(0);
   };
 
@@ -202,6 +221,19 @@ export default function Experience({ ias, film }: Props) {
     };
   }, [affiche, film]);
 
+  /* les navigateurs n'autorisent le son qu'après un geste : le premier contact l'éveille */
+  useEffect(() => {
+    setSonore(son.prepare(film ? '/son/chantier.mp3' : ''));
+    const gestes = ['pointerup', 'touchend', 'click', 'keydown'];
+    for (const g of gestes) addEventListener(g, son.eveille, true);
+    return () => gestes.forEach((g) => removeEventListener(g, son.eveille, true));
+  }, [film]);
+
+  const regleSon = () => {
+    son.regle(!sonore);
+    setSonore(!sonore);
+  };
+
   /* la hauteur du clavier du téléphone, pour que le bouton reste visible pendant qu'on écrit */
   useEffect(() => {
     const vue = window.visualViewport;
@@ -261,6 +293,18 @@ export default function Experience({ ias, film }: Props) {
             </button>
           )}
         </div>
+        <button
+          id="son"
+          aria-pressed={sonore}
+          aria-label="Son"
+          title={sonore ? 'Couper le son' : 'Activer le son'}
+          onClick={regleSon}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+            {sonore ? <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /> : <path d="m16 9.5 5 5m0-5-5 5" />}
+          </svg>
+        </button>
         <p className="lu" role="status" id="statut">
           Il est {heureApres(signes.length)}. {RESTE[reste]}
         </p>

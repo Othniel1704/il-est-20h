@@ -82,6 +82,7 @@ Entre l'essai 2 et l'essai 3, une note a été retirée et les critères ont cha
 | `lib/` | Les papiers, la consigne de l'IA, les calculs et les garde-fous |
 | `scene/` | La 3D, en JavaScript avec three.js : `bureau.js` pour le bureau et les avions, `film.js` pour la vue de la fenêtre, `monde.js` pour la vue de secours en 3D |
 | `public/film/` | Le film de la maquette, en deux cadrages (ordinateur et téléphone), et ses images de début et de fin |
+| `public/son/` | Le bruit du chantier, tiré du film |
 | `tests/` | Les tests et le banc d'essai |
 
 ## La vue de la fenêtre
@@ -94,6 +95,12 @@ Le film montre une maquette de maison, de la nuit au jour. Il a été créé ave
 | Lecture refusée (économie d'énergie) | Le film saute d'une étape à l'autre, puis se débloque au toucher |
 | Mouvement réduit | Une image fixe par étape |
 | Dossier `public/film` absent | Un village en 3D prend sa place |
+
+## Le son
+
+L'horloge du bureau fait tic-tac tant qu'on travaille et se tait quand on rentre. Chaque signature ajoute une note, et la mélodie est complète à 17 h 30. Le papier, le stylo, le tampon, le pliage, l'avion, l'horloge et les notes sont fabriqués par le code dans `lib/son.ts` : aucun fichier, aucun droit à demander. Seul le bruit du chantier est un fichier, calé sur l'image du film.
+
+Le son commence au premier contact, comme les navigateurs l'imposent. Le bouton en haut à droite le coupe, et ce choix est retenu.
 
 ## Mettre en ligne sur Netlify
 

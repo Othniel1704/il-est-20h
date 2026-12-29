@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { calme, cl } from '../lib/courbes.ts';
 import { longueur, PARAPHE, trace, type Trait } from '../lib/signature.ts';
+import { son } from '../lib/son.ts';
 
 type Props = {
   /** La signature déjà donnée sur un papier précédent. */
@@ -55,10 +56,13 @@ export default function Signature({ deja, mention, signee }: Props) {
 
   const continue_ = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!trait.current) return;
+    const [x, y] = trait.current.at(-1)!;
     const points = e.nativeEvent.getCoalescedEvents?.() ?? [];
     for (const p of points.length ? points : [e.nativeEvent]) trait.current.push(position(p));
     const { g, l } = nettoie();
     trace(g, traits.current, 0, 0, l, 3.2);
+    const [u, v] = trait.current.at(-1)!;
+    son.plume(Math.hypot(u - x, v - y) * 40);
   };
 
   const termine = () => {
@@ -84,6 +88,7 @@ export default function Signature({ deja, mention, signee }: Props) {
       const part = cl((performance.now() - debut) / duree);
       const { g, l } = nettoie();
       trace(g, s, 0, 0, l, 3.2, part);
+      if (!calme() && part < 0.95) son.plume(0.7);
       if (part < 1) image.current = requestAnimationFrame(dessine);
       else attente.current = setTimeout(() => signee(s), calme() ? 0 : 260);
     };

@@ -25,6 +25,11 @@ export async function creeFilm({ THREE, dehors, cam, J, ji, V, C, cl, mix, CALME
   });
   let lit = false,
     refus = false;
+  /* le bruit du chantier est joué à part : une vidéo muette a le droit de démarrer seule */
+  if (film.bruit) {
+    v.addEventListener('playing', () => film.bruit(v.currentTime));
+    v.addEventListener('pause', () => film.bruit(null));
+  }
   v.load();
   /* certains téléphones ne chargent le film et ne montrent sa première image qu'après une lecture */
   v.play().then(

@@ -11,6 +11,7 @@ import type { Evenement } from '../lib/redige.ts';
 import { A_CHIFFRER, enDocument, lisMontant, tranche, type Corrigee } from '../lib/reponse.ts';
 import { SECOURS } from '../lib/secours.ts';
 import type { Trait } from '../lib/signature.ts';
+import { son } from '../lib/son.ts';
 import { verifie } from '../lib/verifie.ts';
 import Etapes from './Etapes.tsx';
 import Page from './Page.tsx';
@@ -132,6 +133,7 @@ export default function Votre({ ias, signature, ferme, signee }: Props) {
   };
 
   const repond = (choix: 0 | 1) => {
+    son.choix();
     if (!reponse) return;
     setReponse(tranche(reponse, choix));
     setRepondu(true);
