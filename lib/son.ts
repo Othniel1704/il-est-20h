@@ -212,6 +212,7 @@ let c: AudioContext | null = null;
 let jeu: ReturnType<typeof instruments> | null = null;
 let volume: GainNode | null = null;
 let actif = true;
+let geste = false;
 let travail = true;
 let fichier = '';
 let chantier: AudioBuffer | null = null;
@@ -221,7 +222,7 @@ let dernierCran = 0;
 const CLE = 'il-est-20h-son';
 const maintenant = () => c!.currentTime + 0.01;
 /** Rien ne se prépare quand le son est coupé : le réactiver ne fait pas entendre ce qui est déjà passé. */
-const pret = () => actif && jeu !== null;
+const pret = () => actif && geste && jeu !== null;
 
 /** Ce que la page demande. Sans effet tant que le visiteur n'a rien touché : les navigateurs l'imposent. */
 export const son = {
@@ -235,35 +236,39 @@ export const son = {
     }
     return actif;
   },
-  /** À appeler pendant un geste du visiteur, sinon le navigateur refuse. */
+  /** Prépare les sons sans rien jouer. Un quart de seconde sur un PC lent : à faire pendant le chargement. */
+  fabrique() {
+    if (!actif || c || typeof AudioContext === 'undefined') return;
+    c = new AudioContext();
+    volume = c.createGain();
+    const borne = c.createDynamicsCompressor();
+    borne.threshold.value = -14;
+    borne.ratio.value = 6;
+    volume.connect(borne).connect(c.destination);
+    jeu = instruments(c, volume);
+    setInterval(() => {
+      const loin = document.hidden || scrollY > innerHeight * 0.6;
+      if (pret() && travail && !loin && c!.state === 'running') jeu!.tic(maintenant(), 0.5);
+    }, 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) c!.suspend();
+      else if (actif && geste) c!.resume();
+    });
+    if (fichier)
+      fetch(fichier)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`))))
+        .then((b) => c!.decodeAudioData(b))
+        .then((b) => (chantier = b))
+        .catch(() => {
+          /* sans le bruit du chantier, le reste suffit */
+        });
+  },
+  /** À appeler pendant un geste du visiteur, sinon le navigateur refuse de jouer. */
   eveille() {
-    if (!actif || typeof AudioContext === 'undefined') return;
-    if (!c) {
-      c = new AudioContext();
-      volume = c.createGain();
-      const borne = c.createDynamicsCompressor();
-      borne.threshold.value = -14;
-      borne.ratio.value = 6;
-      volume.connect(borne).connect(c.destination);
-      jeu = instruments(c, volume);
-      setInterval(() => {
-        const loin = document.hidden || scrollY > innerHeight * 0.6;
-        if (pret() && travail && !loin && c!.state === 'running') jeu!.tic(maintenant(), 0.5);
-      }, 1000);
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) c!.suspend();
-        else if (actif) c!.resume();
-      });
-      if (fichier)
-        fetch(fichier)
-          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`))))
-          .then((b) => c!.decodeAudioData(b))
-          .then((b) => (chantier = b))
-          .catch(() => {
-            /* sans le bruit du chantier, le reste suffit */
-          });
-    }
-    if (c.state !== 'running') c.resume().catch(() => {});
+    if (!actif) return;
+    son.fabrique();
+    geste = true;
+    if (c && c.state !== 'running') c.resume().catch(() => {});
   },
   regle(oui: boolean) {
     actif = oui;

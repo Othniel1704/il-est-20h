@@ -5,27 +5,24 @@
  *   decroche(id), raccroche(id), envole(id, signature), envoleLibre(titre, signature), sort(), raz(), lire(bool), detruit()
  */
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { creeFilm } from './film.js';
-import { creeMonde } from './monde.js';
 import { cl, io, mix } from '../lib/courbes.ts';
 import { DECROCHE, OUVERTURE, PLI, POSE, RECUL, SORTIE, VOL } from '../lib/rythme.ts';
 
 export async function creeScene({ cadre, intro, papiers: donnees, touche, heure, trace, ouverture, film }) {
   const CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const papiers = donnees.map((p) => ({ ...p }));
+  /* les polices des papiers. Une police absente ou lente ne doit jamais empêcher la scène de s'afficher */
   await Promise.race([
-    Promise.all(
-      ['700 40px "Instrument Sans Variable"', '600 40px "Caveat Variable"'].map((f) => document.fonts.load(f)),
+    Promise.allSettled(
+      ['700 40px "Instrument Sans Variable"', '600 40px "Caveat Variable"'].map((f) => document.fonts.load(f, 'Ré')),
     ),
-    new Promise((r) => setTimeout(r, 2500)),
+    new Promise((r) => setTimeout(r, 1500)),
   ]);
   const boite = cadre,
     R = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   R.shadowMap.enabled = true;
-  R.shadowMap.type = THREE.PCFSoftShadowMap;
+  R.shadowMap.type = film ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   R.autoClear = false;
   R.outputColorSpace = THREE.LinearSRGBColorSpace;
   boite.prepend(R.domElement);
@@ -48,13 +45,16 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
       t = k - i;
     return a[0].isColor ? a[i].clone().lerp(a[i + 1], t) : mix(a[i], a[i + 1], t);
   };
-  const st = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  /* des matières simples : sur Windows, chaque matière réaliste figeait la page une demi-seconde au chargement */
+  const st = (c, brille = 0) =>
+    new THREE.MeshPhongMaterial({
+      color: c,
+      specular: new THREE.Color().setScalar(brille),
+      shininess: brille ? 60 : 1,
+    });
   const vue = { MOB: false, cy: 3, fuite: 0, recul: 0 };
   const outils = {
     THREE,
-    RoundedBoxGeometry,
-    mergeGeometries,
-    mergeVertices,
     dehors,
     cam,
     J,
@@ -66,13 +66,24 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     CALME,
     vue,
   };
-  /* le film s'il y en a un et qu'il se charge, sinon la maquette en 3D */
+  /* la maquette en 3D, chargée seulement si le film manque : elle est plus lourde, et a besoin des reflets d'une pièce */
+  const en3D = async () => {
+    const [{ creeMonde }, { mergeGeometries, mergeVertices }, { RoundedBoxGeometry }, { RoomEnvironment }] =
+      await Promise.all([
+        import('./monde.js'),
+        import('three/addons/utils/BufferGeometryUtils.js'),
+        import('three/addons/geometries/RoundedBoxGeometry.js'),
+        import('three/addons/environments/RoomEnvironment.js'),
+      ]);
+    dehors.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
+    return creeMonde({ ...outils, RoundedBoxGeometry, mergeGeometries, mergeVertices });
+  };
   const dehorsVu = film
     ? await creeFilm({ ...outils, film, n: papiers.length }).catch((e) => {
         console.warn('Maquette 3D à la place du film :', e.message);
-        return creeMonde(outils);
+        return en3D();
       })
-    : creeMonde(outils);
+    : await en3D();
   const {
     monde,
     voute: anneaux,
@@ -128,23 +139,27 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
   const ampoule = new THREE.PointLight(0xffa347, 0, 14, 1.6),
     chaud = new THREE.PointLight(0xffc27a, 0, 16, 1.5);
   piece.add(ampoule, chaud);
-  const env = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
-  piece.environment = env;
-  dehors.environment = env;
+  /* la lumière qui rebondit dans la pièce : un aplat, bien plus rapide à préparer que de vrais reflets */
+  const ambiance = new THREE.AmbientLight(0xffffff, 0);
+  piece.add(ambiance);
   const tMur = tuile(
-    1024,
-    1024,
+    512,
+    512,
     (g, w, h) => {
-      g.fillStyle = '#f2f2f2';
-      g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 42000; i++) {
-        const v = hz() < 0.55 ? 0 : 255;
-        g.fillStyle = `rgba(${v},${v},${v},${hz() * 0.075})`;
-        g.fillRect(hz() * w, hz() * h, 1 + hz() * 2.4, 1 + hz() * 2.4);
-      }
+      /* un grain d'enduit : quatre pixels de la même teinte, au hasard */
+      const im = g.createImageData(w, h),
+        d = new Uint32Array(im.data.buffer);
+      for (let y = 0; y < h; y += 2)
+        for (let x = 0; x < w; x += 2) {
+          const v = 242 + (((hz() + hz() - 1) * 13) | 0),
+            c = 0xff000000 | (v << 16) | (v << 8) | v,
+            i = y * w + x;
+          d[i] = d[i + 1] = d[i + w] = d[i + w + 1] = c;
+        }
+      g.putImageData(im, 0, 0);
     },
-    7,
-    10,
+    14,
+    20,
   );
   const tBur = tuile(
     1024,
@@ -186,11 +201,10 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     feuilles = new THREE.Group(),
     vols = new THREE.Group();
   piece.add(salle, feuilles, vols);
-  /* le mur couvre la moitié de l'écran : une matière mate, sans reflet ni relief, bien moins chère à calculer */
-  const mMur = new THREE.MeshLambertMaterial({ color: '#2A48DC', map: tMur }),
-    mCadre = st('#FAF6EA', 0.7),
-    mBois = new THREE.MeshStandardMaterial({ map: tBur, bumpMap: tBur, bumpScale: 1.2, roughness: 0.46 }),
-    mLampe = st('#FFF3DC', 0.5),
+  const mMur = new THREE.MeshPhongMaterial({ color: '#2A48DC', map: tMur, specular: 0, shininess: 1 }),
+    mCadre = st('#FAF6EA'),
+    mBois = new THREE.MeshPhongMaterial({ map: tBur, specular: 0x2a2a2a, shininess: 14 }),
+    mLampe = st('#FFF3DC'),
     mVitre = new THREE.ShaderMaterial({
       uniforms: uV,
       transparent: true,
@@ -200,8 +214,8 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
       fragmentShader: `varying vec2 v;uniform vec3 a,b;uniform float o,j;void main(){vec3 c=mix(a,b,v.y);float r=smoothstep(.12,.1,abs(v.x+v.y*.35-.75))+.6*smoothstep(.05,.04,abs(v.x+v.y*.35-.98));vec3 l=vec3(1.,.6,.25)*exp(-length((v-vec2(.45,.12))*vec2(1.,1.7))*7.)*(1.-j*.8);gl_FragColor=vec4((c*(.8+r*.6)+l*1.4)*(1.-o),.26+r*.2+l.r*.4);}`,
     }),
     mAmp = new THREE.MeshBasicMaterial({ color: '#ffd9a0' }),
-    mCasque = st('#FFB01F', 0.32),
-    mSombre = st('#20242f', 0.5);
+    mCasque = st('#FFB01F', 0.3),
+    mSombre = st('#20242f', 0.05);
   const om = (gr, geo, m, x, y, z) => {
       const o = new THREE.Mesh(geo, m);
       o.position.set(x, y, z);
@@ -245,11 +259,13 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     qual = 1,
     bati = false;
   /* texture d'une feuille : griffonnée, puis propre et signée */
-  function texFeuille(p, sig) {
+  /** Le papier de la vitre, ou le document signé (`signe`), où il ne manque plus que la signature. */
+  function texFeuille(p, signe) {
     const c = document.createElement('canvas');
     c.width = 600;
     c.height = 848;
-    const g = c.getContext('2d');
+    /* dessiné par le processeur : sur certains PC, passer par la carte graphique prenait 300 ms par papier */
+    const g = c.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#FCF9F0';
     g.fillRect(0, 0, 600, 848);
     g.fillStyle = '#0B0D12';
@@ -260,7 +276,7 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     g.textBaseline = 'alphabetic';
     g.fillText(p.nom, 44, 122);
     g.fillRect(44, 152, 512, 5);
-    if (!sig) {
+    if (!signe) {
       g.strokeStyle = '#2349ff26';
       g.lineWidth = 2;
       for (let y = 250; y < 820; y += 78) {
@@ -295,14 +311,33 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
       [0.9, 0.7, 0.82, 0.55, 0.76, 0.62].forEach((w, i) => g.fillRect(44, 210 + i * 50, 512 * w, 15));
       g.fillStyle = '#0B0D12';
       g.fillRect(330, 520, 226, 20);
-      trace(g, sig, 20, 560, 560, 11);
     }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     return t;
   }
-  const mRuban = new THREE.MeshStandardMaterial({ color: '#e9d9a0', roughness: 0.6, transparent: true, opacity: 0.86 });
+  /** Un avion prêt à partir, fabriqué d'avance : au moment de signer, il ne reste que la signature à poser. */
+  function avion(nom) {
+    const tx = texFeuille(nom, true),
+      m = new THREE.Mesh(geoAvion(), mPapierRV(tx));
+    m.castShadow = m.receiveShadow = true;
+    m.visible = false;
+    m.userData.signe = (sig) => {
+      const g = tx.image.getContext('2d');
+      g.putImageData(m.userData.vierge, 0, 540);
+      trace(g, sig, 20, 560, 560, 11);
+      tx.needsUpdate = true;
+      plie(m.geometry, 0, 0, 0);
+      m.visible = true;
+      m.scale.setScalar(pw);
+      vols.add(m);
+      return m;
+    };
+    m.userData.vierge = tx.image.getContext('2d').getImageData(0, 540, 600, 308);
+    return m;
+  }
+  const mRuban = new THREE.MeshPhongMaterial({ color: '#e9d9a0', specular: 0, transparent: true, opacity: 0.86 });
   function poseRuban(p) {
     const t = p.ru;
     t.visible = p.m.visible;
@@ -313,9 +348,10 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     t.position.z += 0.02;
   }
   const mPapier = (t) =>
-    new THREE.MeshStandardMaterial({
+    new THREE.MeshPhongMaterial({
       map: t,
-      roughness: 0.9,
+      specular: 0,
+      shininess: 1,
       side: THREE.DoubleSide,
       emissiveMap: t,
       emissive: 0x000000,
@@ -543,9 +579,9 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     const fa = om(
       re,
       new THREE.CircleGeometry(0.45, 40),
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhongMaterial({
         map: tCadran,
-        roughness: 0.8,
+        specular: 0,
         emissive: 0xffffff,
         emissiveMap: tCadran,
         emissiveIntensity: 0.18,
@@ -571,7 +607,7 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     /* tasse */ const ta = om(
       salle,
       new THREE.CylinderGeometry(0.2, 0.17, 0.4, 24),
-      st('#2349FF', 0.4),
+      st('#2349FF', 0.12),
       MOB ? 1.02 : 1.3,
       by + 0.2,
       2.5,
@@ -597,9 +633,11 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
         ];
     papiers.forEach((p, i) => {
       const [x, y, r] = P[i];
-      p.pos = V(x * Ww, cy + y * Wh + ph / 2, 0.3 + (MOB ? [0, 1, 3, 4, 2] : [0, 1, 2, 3, 4])[i] * 0.13);
+      /* devant le cadre (0,33) : sur un écran peu haut, le haut des papiers le recouvre */
+      p.pos = V(x * Ww, cy + y * Wh + ph / 2, 0.4 + (MOB ? [0, 1, 3, 4, 2] : [0, 1, 2, 3, 4])[i] * 0.13);
       p.rz = (r * Math.PI) / 180;
       p.tx ??= texFeuille(p);
+      p.av ??= avion(p);
       const m = new THREE.Mesh(geoFeuille(), mPapierRV(p.tx));
       m.scale.setScalar(pw);
       m.position.copy(p.pos);
@@ -777,13 +815,8 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
       p.ru.visible = false;
       const parti = p.an?.sens === 1;
       p.an = null;
-      vols.remove(p.a?.m);
-      const tx = texFeuille(p, sig),
-        m = new THREE.Mesh(geoAvion(), mPapierRV(tx));
-      m.castShadow = m.receiveShadow = true;
-      m.scale.setScalar(pw);
-      vols.add(m);
-      const s = devant(p),
+      const m = p.av.userData.signe(sig),
+        s = devant(p),
         x = p.pos.x,
         y = p.pos.y - ph / 2,
         pts = [
@@ -829,9 +862,9 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     /* le papier du visiteur : il part du premier plan, une fois dehors */
     envoleLibre(nom, sig) {
       lecture = false;
-      const m = new THREE.Mesh(geoAvion(), mPapierRV(texFeuille({ nom, note: '' }, sig)));
+      const m = avion({ nom, note: '' }).userData.signe(sig);
+      m.castShadow = false;
       m.scale.setScalar(MOB ? 1.15 : 1.7);
-      vols.add(m);
       const s = V(MOB ? 0 : 1.4, cy + 0.35, -8.4);
       libres.push({
         m,
@@ -943,10 +976,10 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     uV.a.value.copy(ji(AN5, k));
     uV.b.value.copy(ji(AN1, k));
     uV.j.value = jr;
-    const amb = (piece.environmentIntensity = mix(0.05, 0.5, jr));
-    /* la lumière que les reflets de la pièce ajoutaient au mur, mesurée puis rendue d'un simple aplat */
-    const mu = mMur.color;
-    mMur.emissive.setRGB(mu.r * (0.17 + 2.74 * amb), mu.g * (0.05 + 1.75 * amb), mu.b * (0.007 + 1.26 * amb));
+    const amb = mix(0.05, 0.5, jr);
+    ambiance.intensity = amb * 3.96;
+    /* le mur renvoyait aussi un peu de blanc et de violet : mesuré sur l'ancienne version, puis rendu d'un aplat */
+    mMur.emissive.setRGB(mMur.color.r * (0.17 + 1.48 * amb), mMur.color.g * (0.05 + 0.49 * amb), 0);
     hemi.intensity = mix(0.5, 1.75, jr);
     hemi.color.set('#9aabff').lerp(C('#ffffff'), jr);
     face.intensity = mix(0.85, 1.3, jr);
@@ -1007,7 +1040,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
         ru.position.z = m.position.z + 0.02;
         if (!CALME || !p.fixe) {
           souple(g, {
-            on: CALME ? 0 : 0.28 + souffle * 3.2,
+            on: CALME ? 0 : 0.28 + souffle * 1.6,
             tr: souffle * 0.1 * (1 + Math.sin(t * 8 + i * 2)),
             t: t + i * 1.7,
           });
@@ -1195,6 +1228,24 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     R.render(post, ocam);
   }
   construit();
+  /* la carte graphique prépare les matières en arrière-plan : la page reste libre pendant ce temps */
+  R.setRenderTarget(rtA);
+  await Promise.all([R.compileAsync(piece, cam), R.compileAsync(dehors, cam), R.compileAsync(post, ocam)]);
+  /* une première image complète, papiers et avions compris, cachée sous la photo d'attente : les textures partent
+     vers la carte graphique maintenant, et plus au milieu d'une animation */
+  for (const p of papiers) {
+    p.av.visible = true;
+    p.av.position.set(0, cy, 1);
+    vols.add(p.av);
+  }
+  R.shadowMap.needsUpdate = true;
+  R.render(dehors, cam);
+  R.render(piece, cam);
+  for (const p of papiers) {
+    p.av.visible = false;
+    vols.remove(p.av);
+  }
+  R.setRenderTarget(null);
   commence();
   let av = maintenant(),
     visible = true;
@@ -1214,6 +1265,12 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
   if (location.hash === '#essai') {
     let horloge = maintenant();
     performance.now = () => horloge * 1000;
+    window.__pas = (dt, n = 1) => {
+      for (let i = 0; i < n; i++) {
+        horloge += dt;
+        image(dt, horloge);
+      }
+    };
   } else {
     let n = 0,
       som = 0,

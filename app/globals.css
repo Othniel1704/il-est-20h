@@ -111,6 +111,36 @@ a.nu {
 #scene button {
   pointer-events: auto;
 }
+/* La photo d'attente est cadrée comme la première image de la scène (voir ecran.scale et ecran.position dans
+   scene/film.js) : le film large couvre l'écran, le film étroit tient en largeur. La photo déborde du film, 3 fois. */
+#attente img {
+  position: absolute;
+  max-width: none;
+  width: calc(max(100vw, 177.78svh) * 3.83);
+  left: 70.7%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  #attente img {
+    width: 126.5vw;
+    left: 50%;
+    top: 62.2%;
+  }
+}
+#attente {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.5s,
+    visibility 0s 0.5s;
+}
+.pret #attente {
+  opacity: 0;
+  visibility: hidden;
+}
 /* le bouton du son, en haut à droite */
 #scene #son {
   position: absolute;
@@ -122,7 +152,7 @@ a.nu {
   padding: 0;
   display: grid;
   place-items: center;
-  background: none;
+  background: radial-gradient(circle, #0b0d1273 19px, #0b0d1200 20px);
   color: var(--creme);
 }
 #son svg {

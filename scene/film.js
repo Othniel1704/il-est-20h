@@ -13,7 +13,18 @@ const BOUCLE = 14.95;
  */
 export async function creeFilm({ THREE, dehors, cam, J, ji, V, C, cl, mix, CALME, vue, film, n }) {
   const FOND = -34;
-  const charge = (adresse) => new THREE.TextureLoader().loadAsync(adresse);
+  /* l'image est décodée à part, sans figer la page. Vieux navigateur : la méthode ordinaire */
+  const charge = (adresse) =>
+    fetch(adresse)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('photo du film absente'))))
+      .then((b) => createImageBitmap(b, { imageOrientation: 'flipY' }))
+      .then((im) => {
+        const t = new THREE.Texture(im);
+        t.flipY = false;
+        t.needsUpdate = true;
+        return t;
+      })
+      .catch(() => new THREE.TextureLoader().loadAsync(adresse));
   const v = document.createElement('video');
   Object.assign(v, { src: film.video, muted: true, playsInline: true, preload: 'auto', crossOrigin: 'anonymous' });
   v.setAttribute('playsinline', '');
@@ -202,7 +213,6 @@ gl_FragColor=vec4(mix(fixe,film,e*(1.-smoothstep(-.12,-.005,h))),1.);}`,
     hemD.intensity = mix(0.7, 1.7, jr);
     remp.color.copy(s);
     remp.intensity = jr * 0.6;
-    dehors.environmentIntensity = mix(0.05, 0.4, jr);
     mPous.opacity = jr * 0.55;
     if (NP) {
       for (let i = 0; i < NP; i++) {

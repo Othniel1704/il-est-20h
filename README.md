@@ -104,6 +104,9 @@ Le son commence au premier contact, comme les navigateurs l'imposent. Le bouton 
 
 ## La fluidité
 
+- La première image du film est dans la page elle-même : le visiteur la voit avant que la 3D soit prête. Pendant ce temps, la carte graphique prépare les matières en arrière-plan.
+- Les matières du bureau sont simples (Phong, sans reflets). Sur un PC Windows, les matières réalistes figeaient la page plus de 6 secondes à la première visite.
+- Les avions sont fabriqués d'avance : à la signature, il ne reste qu'à poser l'écriture.
 - Toutes les durées sont dans `lib/rythme.ts` : la scène, les feuilles et le son s'y réfèrent.
 - Les ombres ne sont recalculées que si quelque chose bouge. Au repos, la scène se dessine une fois sur deux, et une fois sur six derrière une feuille ouverte.
 - Si l'appareil peine, la définition de l'image baisse par paliers, sans rien reconstruire.

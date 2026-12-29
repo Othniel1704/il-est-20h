@@ -54,6 +54,7 @@ export default function Experience({ ias, film }: Props) {
   const [survol, setSurvol] = useState(true);
   const [sansRelief, setSansRelief] = useState(false);
   const [filmVu, setFilmVu] = useState(false);
+  const [pret, setPret] = useState(false);
   const [signature, setSignature] = useState<Trait[] | null>(null);
   const [envoye, setEnvoye] = useState<Document | null>(null);
   const [copie, setCopie] = useState('');
@@ -188,8 +189,9 @@ export default function Experience({ ias, film }: Props) {
   useEffect(() => {
     let parti = false;
     import('../scene/bureau.js')
-      .then(({ creeScene }) =>
-        creeScene({
+      .then(({ creeScene }) => {
+        son.fabrique();
+        return creeScene({
           cadre: cadre.current!,
           intro: intro.current!,
           papiers: PAPIERS,
@@ -198,12 +200,13 @@ export default function Experience({ ias, film }: Props) {
           ouverture: setSurvol,
           film: film ? FILM(innerWidth <= 860 && innerHeight > innerWidth) : undefined,
           trace,
-        }),
-      )
+        });
+      })
       .then((s) => {
         if (parti) return s.detruit();
         scene.current = s;
         setFilmVu(s.film);
+        setPret(true);
       })
       .catch((e) => {
         /* pas de 3D sur cet appareil : la même histoire, avec des boutons */
@@ -255,6 +258,7 @@ export default function Experience({ ias, film }: Props) {
 
   const etat = [
     survol && !sansRelief && 'survol',
+    (pret || sansRelief) && 'pret',
     phase !== 'bureau' && 'part',
     phase === 'libre' && 'libre',
     sansRelief && 'plat',
@@ -267,6 +271,13 @@ export default function Experience({ ias, film }: Props) {
   return (
     <div className={etat || undefined}>
       <section id="scene" ref={cadre} aria-label="Un bureau de chantier, le soir. Cinq papiers cachent la fenêtre.">
+        {film && (
+          /* la première image du film, affichée tout de suite : la 3D se prépare derrière elle */
+          <picture id="attente">
+            <source media="(max-width: 860px) and (orientation: portrait)" srcSet="/film/nuit-tel.webp" />
+            <img src="/film/nuit.webp" alt="" fetchPriority="high" />
+          </picture>
+        )}
         <div id="intro" ref={intro}>
           <p id="marque">
             <b>AXEM IA</b> : ce que l&apos;IA change, en une minute
