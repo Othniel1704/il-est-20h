@@ -935,3 +935,35 @@ footer {
     display: none;
   }
 }
+
+/* pendant le survol de nuit, seul le titre reste */
+#hud,
+#phrase {
+  transition: opacity 0.5s;
+}
+.survol #hud,
+.survol #phrase {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* avec le film, un voile sombre garde le texte lisible sur l'atelier */
+.film #fin {
+  isolation: isolate;
+}
+.film #fin::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(100deg, #120a05d9 0, #120a05a6 24%, #120a0500 52%);
+}
+.film #fin p {
+  text-shadow: 0 1px 14px #120a05cc;
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .film #fin::before {
+    background: linear-gradient(#120a0599 0, #120a0566 26%, #120a0500 42%, #120a0500 80%, #120a0599);
+  }
+}

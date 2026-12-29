@@ -1,7 +1,11 @@
 import type { Papier } from '../lib/papiers.ts';
 import type { Trait } from '../lib/signature.ts';
 
+export type Film = { video: string; nuit: string; jour: string };
+
 export type Scene = {
+  /** Vrai si la fenêtre montre le film, faux si c'est la maquette en 3D. */
+  film: boolean;
   /** Décolle un papier de la vitre. */
   decroche(id: string): void;
   /** Repose le papier sans le signer. */
@@ -25,5 +29,9 @@ export function creeScene(options: {
   touche(id: string): void;
   /** Reçoit le nombre de papiers signés, avec les décimales pendant que l'heure recule. */
   heure(signes: number): void;
+  /** Vrai quand le survol de nuit commence, faux quand les papiers sont posés. */
+  ouverture?(enCours: boolean): void;
+  /** Un film pour la vue de la fenêtre. Sans lui, la maquette en 3D est utilisée. */
+  film?: Film;
   trace(g: CanvasRenderingContext2D, traits: Trait[], x: number, y: number, largeur: number, epaisseur: number): void;
 }): Promise<Scene>;

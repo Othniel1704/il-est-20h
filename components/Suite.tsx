@@ -7,10 +7,10 @@ import { PAPIERS, type IdPapier } from '../lib/papiers.ts';
 
 const CONTACT = 'https://axem-ia.fr/contact';
 
-type Props = { ias: Presentation[]; premier: IdPapier; ecrire(): void; recommence(): void };
+type Props = { ias: Presentation[]; film: boolean; premier: IdPapier; ecrire(): void; recommence(): void };
 
 /** La partie sous la scène : ce que le dirigeant peut faire chez lui. */
-export default function Suite({ ias, premier, ecrire, recommence }: Props) {
+export default function Suite({ ias, film, premier, ecrire, recommence }: Props) {
   const [id, setId] = useState<IdPapier>(premier);
   const [copie, setCopie] = useState('Copier mon plan');
   const p = PAPIERS.find((x) => x.id === id)!;
@@ -139,6 +139,7 @@ export default function Suite({ ias, premier, ecrire, recommence }: Props) {
               <>Clients, chantiers et montants sont inventés, et les documents ont été préparés à l&apos;avance.</>
             )}{' '}
             Votre signature reste sur votre écran.
+            {film && <> Le film de la maquette a été créé avec Gemini et Google Flow.</>}
           </footer>
         </div>
       </section>

@@ -8,10 +8,11 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { creeFilm } from './film.js';
 import { creeMonde } from './monde.js';
 import { cl, io, mix } from '../lib/courbes.ts';
 
-export async function creeScene({ cadre, intro, papiers: donnees, touche, heure, trace }) {
+export async function creeScene({ cadre, intro, papiers: donnees, touche, heure, trace, ouverture, film }) {
   const CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const papiers = donnees.map((p) => ({ ...p }));
   await Promise.race([
@@ -36,10 +37,10 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     noir = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide });
   /* une colonne par demi-heure, de 20 h à 17 h 30 */
   const J = {
-    sol: ['#8fa2ff', '#ff7a4a', '#ffa24a', '#ffc27a', '#ffe0b0', '#fff0cc'].map(C),
-    jour: [0, 0.2, 0.45, 0.68, 0.88, 1],
+    sol: ['#8fa2ff', '#ff7f4c', '#ffa654', '#ffc684', '#ffdca4', '#ffd594'].map(C),
+    jour: [0, 0.2, 0.45, 0.68, 0.9, 1],
     raie: [0.05, 0.42, 0.5, 0.45, 0.35, 0.3],
-    sy: [-9, 3.4, 7, 10.2, 13, 15.5],
+    sy: [-9, 3.4, 7, 10.2, 12.4, 11],
   };
   const ji = (a, k) => {
     const i = Math.min(4, k | 0),
@@ -47,27 +48,8 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     return a[0].isColor ? a[i].clone().lerp(a[i + 1], t) : mix(a[i], a[i + 1], t);
   };
   const st = (c, r = 0.9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-  const vue = { MOB: false, cy: 3, fuite: 0 };
-  const {
-    monde,
-    voute: anneaux,
-    theatre,
-    POP,
-    SERIES,
-    conf,
-    CF,
-    NC,
-    cielOcc,
-    uO,
-    AN5,
-    AN1,
-    soleilM,
-    dirD,
-    remp,
-    hz,
-    tuile,
-    grain,
-  } = creeMonde({
+  const vue = { MOB: false, cy: 3, fuite: 0, recul: 0 };
+  const outils = {
     THREE,
     RoundedBoxGeometry,
     mergeGeometries,
@@ -82,7 +64,33 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     mix,
     CALME,
     vue,
-  });
+  };
+  /* le film s'il y en a un et qu'il se charge, sinon la maquette en 3D */
+  const dehorsVu = film
+    ? await creeFilm({ ...outils, film, n: papiers.length }).catch((e) => {
+        console.warn('Maquette 3D à la place du film :', e.message);
+        return creeMonde(outils);
+      })
+    : creeMonde(outils);
+  const {
+    monde,
+    voute: anneaux,
+    theatre,
+    POP,
+    SERIES,
+    cielOcc,
+    uO,
+    AN5,
+    AN1,
+    soleilM,
+    dirD,
+    remp,
+    hz,
+    tuile,
+    grain,
+    flou = 1,
+    detruit: detruitVue,
+  } = dehorsVu;
   /* le bureau, dedans */
   const hemi = new THREE.HemisphereLight(0x9fb2ff, 0x2a2433, 1);
   piece.add(hemi);
@@ -440,6 +448,7 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     rtB = new THREE.WebGLRenderTarget(((W * dpr) / 3) | 0, ((H * dpr) / 3) | 0, { type: THREE.HalfFloatType });
     uP.a.value = rtA.texture;
     uP.b.value = rtB.texture;
+    uP.p.value.set(1 / W, 1 / H);
     const rect = mob
       ? { x: W * 0.07, w: W * 0.86, y: intro.offsetHeight + (H <= 720 ? 32 : 50) }
       : { x: W * 0.43, w: W * 0.5, y: H * 0.09 };
@@ -455,6 +464,7 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     const px = Math.min(rect.w / Ww, rect.h / Wh),
       f = Math.tan(((35 / 2) * Math.PI) / 180);
     D = H / (2 * f * px);
+    Object.assign(vue, { D, Ww, Wh });
     deca = [W / 2 - (rect.x + rect.w / 2), H / 2 - (rect.y + rect.h / 2)];
     cam.aspect = W / H;
     monde.position.y = cy;
@@ -633,6 +643,9 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     f: { value: 1 },
     t: { value: 0 },
     e: { value: 0 },
+    /* flou de maquette : 0 dans le bureau, 1 dehors */
+    m: { value: 0 },
+    p: { value: new THREE.Vector2() },
   };
   post.add(
     new THREE.Mesh(
@@ -641,12 +654,14 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
         uniforms: uP,
         depthTest: false,
         vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-        fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D a,b;uniform vec2 s;uniform float f,t,e;
+        fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D a,b;uniform vec2 s,p;uniform float f,t,e,m;
 float h(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
-void main(){vec3 c=texture2D(a,v).rgb;vec2 d=(v-s)*.94/40.;float j=h(gl_FragCoord.xy+t);vec2 u=v-d*j;float w=1.;vec3 r=vec3(0.);
+vec3 maquette(){float z=m*(smoothstep(.17,.5,abs(v.y-.42)))*9.;if(z<.6)return texture2D(a,v).rgb;vec3 c=vec3(0.);float g=h(gl_FragCoord.xy)*6.28;
+for(int i=0;i<14;i++){float q=sqrt((float(i)+.5)/14.),w=float(i)*2.39996+g;c+=min(texture2D(a,clamp(v+vec2(cos(w),sin(w))*q*z*p,.001,.999)).rgb,vec3(3.));}return c/14.;}
+void main(){vec3 c=maquette();vec2 d=(v-s)*.94/40.;float j=h(gl_FragCoord.xy+t);vec2 u=v-d*j;float w=1.;vec3 r=vec3(0.);
 for(int i=0;i<40;i++){r+=texture2D(b,clamp(u,.001,.999)).rgb*w*step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);w*=.962;u-=d;}
 c+=r/40.*f;c+=texture2D(b,v).rgb*.05*f;c*=1.-(1.-e)*.45*smoothstep(.45,1.05,length(v-.5)*1.25);
-float m=max(c.r,max(c.g,c.b));if(m>.9){float k=.9+.1*(1.-exp(-(m-.9)*3.));c*=k/m;c=mix(c,vec3(k),.12*smoothstep(1.,3.,m));}
+float o=max(c.r,max(c.g,c.b));if(o>.9){float k=.9+.1*(1.-exp(-(o-.9)*3.));c*=k/o;c=mix(c,vec3(k),.12*smoothstep(1.,3.,o));}
 c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_FragCoord.xy+t*3.)-.5)*.016;gl_FragColor=vec4(c,1.);}`,
       }),
     ),
@@ -659,7 +674,12 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     surv = null,
     sortie = null,
     souffle = 0,
-    fuite = 0;
+    fuite = 0,
+    /* l'ouverture : la caméra survole le village endormi, puis recule jusque dans le bureau */
+    debut = null,
+    recul = 0;
+  const VOL_OUVERTURE = 2.9,
+    POSE = 0.2;
   const devant = (p) => V(p ? p.pos.x * (MOB ? 0.12 : 0.2) : 0, cy + 0.1, D - (MOB ? 9.2 : 7.6));
   /* un vol différent pour chaque papier : décalages après la fenêtre, puis roulis */
   const VOLS = {
@@ -696,8 +716,35 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
   const libres = [];
   let fini = false;
   const trouve = (id) => papiers.find((p) => p.id === id);
+  const finitOuverture = () => {
+    debut = null;
+    recul = vue.recul = 0;
+    for (const p of papiers)
+      if (!signes.includes(p)) {
+        p.an = null;
+        p.arrive = true;
+        p.m.visible = true;
+        p.m.position.copy(p.pos);
+        poseRuban(p);
+      }
+    ouverture?.(false);
+  };
+  const commence = () => {
+    if (CALME) return finitOuverture();
+    ouverture?.(true);
+    debut = maintenant() + 0.25;
+    recul = vue.recul = 1;
+    for (const p of papiers) {
+      p.an = null;
+      p.arrive = false;
+      p.m.visible = p.ru.visible = false;
+    }
+  };
   const actions = {
+    /* faux si le film n'a pas pu être chargé */
+    film: !!film && !flou,
     decroche(id) {
+      if (debut !== null) finitOuverture();
       const p = trouve(id);
       lecture = true;
       p.an = { t: maintenant(), sens: 1 };
@@ -763,6 +810,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
         for (const p of S.l) p.t = null;
       }
       salle.visible = true;
+      commence();
     },
     /* le papier du visiteur : il part du premier plan, une fois dehors */
     envoleLibre(nom, sig) {
@@ -796,6 +844,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
       R.setAnimationLoop(null);
       observeur.disconnect();
       mesureur.disconnect();
+      detruitVue?.();
       R.dispose();
       R.domElement.remove();
     },
@@ -830,7 +879,8 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
   });
   E.addEventListener('pointerdown', (e) => (bas = [e.clientX, e.clientY]));
   E.addEventListener('pointerup', (e) => {
-    if (bas && Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) < 12) {
+    if (debut !== null) finitOuverture();
+    else if (bas && Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) < 12) {
       const p = vise(e);
       if (p) touche(p.id);
     }
@@ -845,8 +895,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     Q = new THREE.Quaternion(),
     Q2 = new THREE.Quaternion(),
     t2 = V(0, 0, 0),
-    etpF = (f) => io(cl((f - 0.35) / 0.65)),
-    objC = new THREE.Object3D();
+    etpF = (f) => io(cl((f - 0.35) / 0.65));
   const Q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.42, 0, 0));
   function oriente(m, dir, rou) {
     Z.set(0, 1, 0).addScaledVector(dir, -dir.y).normalize();
@@ -865,12 +914,14 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
   function image(dt, t) {
     let cible = 0;
     for (const p of signes) if (!p.a || CALME || t - p.a.t > PLI + 0.35) cible++;
+    if (cible === papiers.length && sortie === null && !CALME) cible = papiers.length - 0.55;
     kv += (cible - kv) * (1 - Math.exp(-dt * (CALME ? 99 : 2)));
     if (Math.abs(cible - kv) < 0.012) kv = cible;
     heure(kv);
     const k = kv,
       jr = ji(J.jour, k);
     souffle *= Math.exp(-dt * 1.6);
+    vue.cible = cible;
     theatre(t, dt, k);
     const cS = ji(J.sol, k);
     uV.a.value.copy(ji(AN5, k));
@@ -1039,34 +1090,42 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
       }
     }
     fuite = vue.fuite = sortie === null ? 0 : elan((t - sortie) / 5);
+    /* devant le film, les avions volent plus bas : le texte reste lisible */
+    if (!flou) vols.position.y = (MOB ? -1.5 : -0.4) * fuite;
+    if (debut !== null) {
+      const a = t - debut;
+      recul = vue.recul = 1 - io(cl(a / VOL_OUVERTURE));
+      /* les papiers viennent se coller un à un sur la vitre : la vue disparaît */
+      papiers.forEach((p, i) => {
+        if (p.arrive || a < VOL_OUVERTURE - 0.35 + i * POSE) return;
+        p.arrive = true;
+        p.m.visible = true;
+        p.an = { t, sens: -1 };
+      });
+      if (a > VOL_OUVERTURE - 0.35 + papiers.length * POSE + 0.85) finitOuverture();
+    }
+    const F = Math.max(fuite, recul),
+      R0 = recul * recul,
+      /* un film se regarde bien en face : la caméra ne s'incline pas */
+      incline = flou;
     par[0] += (souris[0] - par[0]) * (1 - Math.exp(-dt * 3));
     par[1] += (souris[1] - par[1]) * (1 - Math.exp(-dt * 3));
-    const v = 1 - fuite,
+    const v = 1 - F,
       am = CALME ? 0 : v;
     const mont = etpF(fuite);
-    conf.visible = fuite > 0.45 && !CALME;
-    if (conf.visible) {
-      const o = objC,
-        a = t - sortie;
-      CF.forEach((c, i) => {
-        const y = 1 - ((c[1] + a * 0.035 * c[4]) % 1);
-        o.position.set(c[0] + Math.sin(t * c[4] + c[3]) * 0.5, y * 13 - 4, c[2]);
-        o.rotation.set(t * c[4] * 1.6 + c[3], t * c[4], c[3]);
-        o.scale.setScalar(cl((fuite - 0.45) * 3));
-        o.updateMatrix();
-        conf.setMatrixAt(i, o.matrix);
-      });
-      conf.instanceMatrix.needsUpdate = true;
-    }
-    cam.position.set(par[0] * 0.7 * am, cy + par[1] * 0.26 * am + Math.sin(fuite * Math.PI) * 0.18, mix(D, -3, fuite));
+    cam.position.set(
+      par[0] * 0.7 * am + R0 * (MOB ? -1.5 : 2.4) * incline,
+      cy + par[1] * 0.26 * am + Math.sin(F * Math.PI) * 0.18 + R0 * 2.3 * incline,
+      mix(D, -3, F) - R0 * 5.5,
+    );
     cam.rotation.set(
-      ((-par[1] * 0.26) / D) * am + mont * 0.1,
+      ((-par[1] * 0.26) / D) * am + (mont * 0.1 - R0 * 0.17) * incline,
       ((par[0] * 0.7) / D) * am,
-      Math.sin(fuite * Math.PI) * 0.012,
+      Math.sin(F * Math.PI) * 0.012,
     );
     cam.setViewOffset(W, H, deca[0] * v, deca[1] * v, W, H);
     cam.updateMatrixWorld();
-    salle.visible = feuilles.visible = fuite < 0.985;
+    salle.visible = feuilles.visible = F < 0.985;
     vs.copy(soleilM);
     vs.y += cy;
     vs.project(cam);
@@ -1074,8 +1133,9 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     uO.s.value.copy(uP.s.value);
     uO.c.value.copy(cS);
     uO.as.value = W / H;
-    uP.f.value = ji(J.raie, k) * mix(1, 0.45, fuite);
-    uP.e.value = fuite;
+    uP.f.value = ji(J.raie, k) * mix(1, 0.45, F);
+    uP.e.value = F;
+    uP.m.value = CALME ? 0 : F * flou;
     uP.t.value = t % 10;
     R.setRenderTarget(rtA);
     R.clear();
@@ -1103,6 +1163,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     R.render(post, ocam);
   }
   construit();
+  commence();
   let av = maintenant(),
     visible = true;
   const observeur = new IntersectionObserver((e) => (visible = e[0].isIntersecting));

@@ -80,8 +80,20 @@ Entre l'essai 2 et l'essai 3, une note a été retirée et les critères ont cha
 | `app/` | La page, les styles et la route du serveur |
 | `components/` | L'interface, en React et TypeScript |
 | `lib/` | Les papiers, la consigne de l'IA, les calculs et les garde-fous |
-| `scene/` | La 3D, en JavaScript avec three.js : `monde.js` pour le village, `bureau.js` pour le bureau et les avions |
+| `scene/` | La 3D, en JavaScript avec three.js : `bureau.js` pour le bureau et les avions, `film.js` pour la vue de la fenêtre, `monde.js` pour la vue de secours en 3D |
+| `public/film/` | Le film de la maquette, en deux cadrages (ordinateur et téléphone), et ses images de début et de fin |
 | `tests/` | Les tests et le banc d'essai |
+
+## La vue de la fenêtre
+
+Le film montre une maquette de maison, de la nuit au jour. Il a été créé avec Gemini et Google Flow, puis découpé en cinq étapes : chaque signature le fait avancer d'une étape. À 17 h 30, la fin tourne en boucle.
+
+| Situation | Ce que voit le visiteur |
+|---|---|
+| Réseau lent | La photo de nuit, puis le film dès qu'il arrive |
+| Lecture refusée (économie d'énergie) | Le film saute d'une étape à l'autre, puis se débloque au toucher |
+| Mouvement réduit | Une image fixe par étape |
+| Dossier `public/film` absent | Un village en 3D prend sa place |
 
 ## Mettre en ligne sur Netlify
 
@@ -96,4 +108,3 @@ Entre l'essai 2 et l'essai 3, une note a été retirée et les critères ont cha
 - Avec Groq, la limite gratuite est d'environ 100 demandes par jour et par modèle : assez pour une démonstration, pas pour un site très partagé. La réponse arrive d'un seul coup, la page pose ensuite les lignes une par une.
 - La note du visiteur est envoyée à l'IA branchée. Ce site ne l'enregistre pas et ne l'écrit pas dans ses journaux.
 - Le garde-fou compare des chiffres, pas du sens : un nom ou un jour mal lu passe. C'est pour ça que l'humain relit et signe.
-"# il-est-20h" 

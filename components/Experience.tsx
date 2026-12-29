@@ -16,7 +16,19 @@ const NOMBRES = ['', '', '', '', '', 'Cinq', 'Six'];
 
 type Ouverture = { cle: number; id: IdPapier | 'votre' };
 
-export default function Experience({ ias }: { ias: Presentation[] }) {
+type Props = {
+  ias: Presentation[];
+  /** Vrai si le film de la maquette est dans public/film. */
+  film: boolean;
+};
+
+/** Un film plus étroit pour les téléphones : la même image, recadrée. */
+const FILM = (etroit: boolean) => {
+  const s = etroit ? '-tel' : '';
+  return { video: `/film/film${s}.mp4`, nuit: `/film/nuit${s}.webp`, jour: `/film/jour${s}.webp` };
+};
+
+export default function Experience({ ias, film }: Props) {
   const cadre = useRef<HTMLElement>(null);
   const intro = useRef<HTMLDivElement>(null);
   const cadran = useRef<HTMLSpanElement>(null);
@@ -31,7 +43,10 @@ export default function Experience({ ias }: { ias: Presentation[] }) {
   const [ouverte, setOuverte] = useState(false);
   const [visible, setVisible] = useState(false);
   const [auto, setAuto] = useState(false);
+  /* le survol de nuit, au début : les consignes attendent que les papiers soient posés */
+  const [survol, setSurvol] = useState(true);
   const [sansRelief, setSansRelief] = useState(false);
+  const [filmVu, setFilmVu] = useState(false);
   const [signature, setSignature] = useState<Trait[] | null>(null);
   const [envoye, setEnvoye] = useState<Document | null>(null);
   const [copie, setCopie] = useState('');
@@ -160,12 +175,15 @@ export default function Experience({ ias }: { ias: Presentation[] }) {
           papiers: PAPIERS,
           touche: (id) => relais.current.ouvre(id as IdPapier),
           heure: affiche,
+          ouverture: setSurvol,
+          film: film ? FILM(innerWidth <= 860 && innerHeight > innerWidth) : undefined,
           trace,
         }),
       )
       .then((s) => {
-        if (parti) s.detruit();
-        else scene.current = s;
+        if (parti) return s.detruit();
+        scene.current = s;
+        setFilmVu(s.film);
       })
       .catch((e) => {
         /* pas de 3D sur cet appareil : la même histoire, avec des boutons */
@@ -182,7 +200,7 @@ export default function Experience({ ias }: { ias: Presentation[] }) {
       scene.current?.detruit();
       scene.current = null;
     };
-  }, [affiche]);
+  }, [affiche, film]);
 
   /* la hauteur du clavier du téléphone, pour que le bouton reste visible pendant qu'on écrit */
   useEffect(() => {
@@ -202,7 +220,13 @@ export default function Experience({ ias }: { ias: Presentation[] }) {
     if (sansRelief) affiche(signes.length);
   }, [sansRelief, signes.length, affiche]);
 
-  const etat = [phase !== 'bureau' && 'part', phase === 'libre' && 'libre', sansRelief && 'plat']
+  const etat = [
+    survol && !sansRelief && 'survol',
+    phase !== 'bureau' && 'part',
+    phase === 'libre' && 'libre',
+    sansRelief && 'plat',
+    filmVu && !sansRelief && 'film',
+  ]
     .filter(Boolean)
     .join(' ');
   const papier = ouverture && PAPIERS.find((p) => p.id === ouverture.id);
@@ -307,7 +331,13 @@ export default function Experience({ ias }: { ias: Presentation[] }) {
       </div>
 
       {phase === 'libre' && (
-        <Suite ias={ias} premier={signes[0] ?? 'cr'} ecrire={() => ouvre('votre')} recommence={recommence} />
+        <Suite
+          ias={ias}
+          film={film}
+          premier={signes[0] ?? 'cr'}
+          ecrire={() => ouvre('votre')}
+          recommence={recommence}
+        />
       )}
     </div>
   );

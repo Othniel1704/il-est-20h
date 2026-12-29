@@ -1,3 +1,5 @@
+import { creeTextures } from './textures.js';
+
 /**
  * Le monde vu par la fenêtre : ciel, collines, village, immeuble, grue, camion, arbres.
  * Tout est modelé en code. Chaque morceau apparaît quand une signature est donnée.
@@ -21,36 +23,7 @@ export function creeMonde({
   vue,
 }) {
   /* le dehors : une maquette en volume. Chaque teinte a une couleur par demi-heure, de 20 h à 17 h 30 */
-  let al = 7;
-  const hz = () => (al = (al * 16807) % 2147483647) / 2147483647;
-  const tuile = (w, h, f, rx = 1, ry = 1, srgb = true) => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    f(c.getContext('2d'), w, h);
-    const t = new THREE.CanvasTexture(c);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(rx, ry);
-    t.anisotropy = 8;
-    return t;
-  };
-  const grain = (g, w, h) => {
-    g.fillStyle = '#f4f4f4';
-    g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 60; i++) {
-      const v = hz() < 0.5 ? 0 : 255;
-      g.fillStyle = `rgba(${v},${v},${v},${hz() * 0.05})`;
-      g.beginPath();
-      g.ellipse(hz() * w, hz() * h, 20 + hz() * 90, 14 + hz() * 50, hz() * 3, 0, 7);
-      g.fill();
-    }
-    for (let i = 0; i < 9000; i++) {
-      const v = hz() < 0.6 ? 0 : 255;
-      g.fillStyle = `rgba(${v},${v},${v},${hz() * 0.09})`;
-      g.fillRect(hz() * w, hz() * h, 1 + hz() * 2, 1 + hz() * 2);
-    }
-  };
+  const { hz, tuile, grain } = creeTextures(THREE);
   const herbe = (g, w, h) => {
     g.fillStyle = '#d8dccb';
     g.fillRect(0, 0, w, h);
@@ -75,54 +48,54 @@ export function creeMonde({
   const tGrain = tuile(512, 512, grain),
     tHerbe = tuile(512, 512, herbe);
   const P0 = {
-    jaune: '#F6B21B',
-    beton: '#D8CFC2',
-    beton2: '#BDB3A6',
-    dalle: '#E9E2D6',
-    brique: '#D9603C',
-    vitre: '#4A78C8',
-    cadre: '#FAF6EA',
-    tige: '#AEB6C4',
-    bois: '#C98F56',
-    encre: '#1E2230',
-    bleu: '#2349FF',
-    corail: '#F2583C',
-    blanc: '#F7F2E6',
-    peau: '#E9B08C',
-    pneu: '#23252B',
-    murA: '#F6E9D2',
-    murB: '#F4C766',
-    murC: '#F2A79A',
-    murD: '#E9D6C0',
-    toit: '#CE5636',
-    toit2: '#B9472F',
-    toit3: '#5C6A86',
-    pierre: '#DCCDB2',
-    pre1: '#93B962',
-    pre2: '#7FA955',
-    pre3: '#6E9C4C',
-    loin2: '#7FB07F',
-    loin1: '#94B79C',
-    ble: '#F2CE62',
-    colza: '#FFE04A',
-    labour: '#B98457',
-    vigne: '#5E9E48',
-    terre: '#C99A66',
-    route: '#8C8F9C',
-    ligne: '#F4EEDD',
-    f1: '#4A8F47',
-    f2: '#86B24A',
-    f3: '#F596B8',
-    f4: '#FF9E3A',
-    f5: '#2E7F4C',
-    tronc: '#7B5338',
-    herbe1: '#8DB857',
-    herbe2: '#5F9843',
-    fl1: '#FF6FA5',
-    fl2: '#FFC21F',
-    fl3: '#FFFFFF',
-    fl4: '#FF5A3C',
-    fl5: '#8E7BFF',
+    jaune: '#EDB02E',
+    beton: '#D6CCBC',
+    beton2: '#BBB0A0',
+    dalle: '#E6DDCD',
+    brique: '#C96F4F',
+    vitre: '#5F86BC',
+    cadre: '#F7F1E3',
+    tige: '#A9B0BA',
+    bois: '#C2935F',
+    encre: '#23252F',
+    bleu: '#2F55F2',
+    corail: '#E2694C',
+    blanc: '#F3ECDD',
+    peau: '#E2AC8A',
+    pneu: '#2A2A2E',
+    murA: '#F1E4CC',
+    murB: '#E8C78D',
+    murC: '#E3B7A2',
+    murD: '#E2D0B8',
+    toit: '#BF6A4C',
+    toit2: '#A9573F',
+    toit3: '#6C7488',
+    pierre: '#D3C3A6',
+    pre1: '#A2B273',
+    pre2: '#8FA465',
+    pre3: '#7C9657',
+    loin2: '#8FAE86',
+    loin1: '#A6BBA0',
+    ble: '#E2C67E',
+    colza: '#EAD27C',
+    labour: '#B48B63',
+    vigne: '#76965A',
+    terre: '#C09A6E',
+    route: '#97958F',
+    ligne: '#EFE7D4',
+    f1: '#5F8A52',
+    f2: '#93A95C',
+    f3: '#A9B06A',
+    f4: '#D9A756',
+    f5: '#456F55',
+    tronc: '#7A5A41',
+    herbe1: '#A3B26B',
+    herbe2: '#738F52',
+    fl1: '#EFA9B4',
+    fl2: '#F2C14E',
+    fl3: '#FFFBF0',
+    fl4: '#E8836A',
+    fl5: '#A79CDD',
   };
   /* le soir, tout glisse vers le bleu nuit, le violet puis l'orangé */
   const SOIR = ['#1A2A86', '#8A3C96', '#D9607A', '#F2A08A', '#FFFFFF', '#FFFFFF'],
@@ -213,12 +186,12 @@ ${vent ? '#ifdef USE_INSTANCING\nvec3 ip=instanceMatrix[3].xyz;transformed.xz+=v
   dehors.add(hemD, dirD, dirD.target, remp, remp.target);
   dehors.fog = new THREE.Fog(0xffffff, 24, 92);
   const LJ = {
-    hemi: ['#4d66e6', '#a583e0', '#ffb9a6', '#ffe0cc', '#e2edff', '#d6e6ff'].map(C),
-    sol2: ['#20265c', '#5a2f58', '#84504a', '#8d7a58', '#86a060', '#8cae62'].map(C),
-    hi: [1.15, 1.45, 1.6, 1.65, 1.65, 1.65],
-    dir: ['#7f96ff', '#ff7434', '#ff9848', '#ffc07c', '#ffe3b6', '#fff0d2'].map(C),
-    di: [0.8, 3.4, 4, 4, 3.9, 3.9],
-    br: ['#262f78', '#c4607c', '#f2a07c', '#f6cdaa', '#cfe0fb', '#c2d8fb'].map(C),
+    hemi: ['#4d66e6', '#a583e0', '#f7bba8', '#fbdcc6', '#e9ecf4', '#efe6dc'].map(C),
+    sol2: ['#20265c', '#5a2f58', '#84574a', '#8f7d5c', '#97996a', '#a3925f'].map(C),
+    hi: [1.05, 1.35, 1.5, 1.5, 1.45, 1.4],
+    dir: ['#7f96ff', '#ff7c3e', '#ffa055', '#ffc184', '#ffdca6', '#ffd092'].map(C),
+    di: [0.7, 3.4, 4.1, 4.2, 4.2, 4.5],
+    br: ['#232b6e', '#bd6680', '#eaa684', '#f0ccae', '#e6dccf', '#f3dcbb'].map(C),
   };
   /* --- outils de modelage --- */
   const b3 = (() => {
@@ -345,12 +318,12 @@ ${vent ? '#ifdef USE_INSTANCING\nvec3 ip=instanceMatrix[3].xyz;transformed.xz+=v
     mo: { value: 0 },
   });
   const CIEL = {
-    haut: ['#070D34', '#23246E', '#3A4CB4', '#2F63DC', '#2559F0', '#1F4BF5'],
-    mil: ['#18256E', '#A8478A', '#F27E62', '#F6AE88', '#7FB2FA', '#5E93FF'],
-    hor: ['#46509E', '#FF8240', '#FFBE62', '#FFDCA2', '#E4EFFF', '#D6E7FF'],
-    nl: ['#3C4A9E', '#FF9A70', '#FFD69E', '#FFF0D8', '#FFFFFF', '#FFFFFF'],
-    no: ['#121A54', '#73367E', '#C2627A', '#DB9FA6', '#A4BFEE', '#9DBCF6'],
-    cs: ['#9fb0ff', '#ff7a38', '#ffa550', '#ffd08c', '#fff0cc', '#fff6e0'],
+    haut: ['#060B2C', '#262460', '#46509E', '#4A6CBC', '#3F70D6', '#3265DA'],
+    mil: ['#16225F', '#94487F', '#E08468', '#EDB595', '#93B4E6', '#8AB0EC'],
+    hor: ['#414C92', '#F58A4E', '#F9C07C', '#FBDBAE', '#F7E6CB', '#FCE3BC'],
+    nl: ['#37448E', '#F9A27C', '#FBD5A6', '#FCEBD2', '#FFF8EC', '#FFF3DE'],
+    no: ['#10174A', '#6B3A76', '#B96C7C', '#CDA0A4', '#B4C1DC', '#C0C4DA'],
+    cs: ['#9fb0ff', '#ff7f42', '#ffa85c', '#ffcb8a', '#ffdfa8', '#ffd896'],
   };
   for (const k in CIEL) CIEL[k] = CIEL[k].map(C);
   const voute = new THREE.Mesh(
@@ -1123,13 +1096,13 @@ vec3 so2=cs*vec3(1.,.93,.66);c=mix(c,so2*2.4,smoothstep(1.85,1.15,d)*di*(1.-m*.4
     plante('l' + (i % 2 ? 1 : 2), x, -29.3 + hz() * 0.7, H3, 0.5 + hz() * 0.25);
   }
   [
-    [-7.6, -31, 0.62, 'vue.cy', 1, 0.2],
+    [-7.6, -31, 0.62, 'cy', 1, 0.2],
     [-8.6, -31.2, 0.6, 'f2', 1, 0.25],
-    [4.25, -31, 0.55, 'vue.cy', 1, 0.3],
+    [4.25, -31, 0.55, 'cy', 1, 0.3],
     [0.9, -30.7, 0.42, 'f3', 3, 0.1],
     [-2.5, -31, 0.55, 'f4', 3, 0.15],
     [8.1, -30.5, 0.6, 'f3', 3, 0.2],
-    [12.9, -30.9, 0.7, 'vue.cy', 1, 0.4],
+    [12.9, -30.9, 0.7, 'cy', 1, 0.4],
     [-11.7, -30.7, 0.58, 'f4', 3, 0.25],
     [-17, -31, 0.75, 'f2', 1, 0.3],
     [-14.2, -30.6, 0.55, 'f3', 3, 0.3],
@@ -1138,10 +1111,10 @@ vec3 so2=cs*vec3(1.,.93,.66);c=mix(c,so2*2.4,smoothstep(1.85,1.15,d)*di*(1.-m*.4
   ].forEach(([x, z, q, m, s, r]) => plante(m, x, z, H3, q, s, r));
   [
     [-8.9, -26, 1, 'f4', 3, 0.1],
-    [-10.2, -27, 1.1, 'vue.cy', 3, 0.2],
+    [-10.2, -27, 1.1, 'cy', 3, 0.2],
     [-11.2, -25.6, 1, 'f3', 3, 0.15],
     [7.9, -26.2, 1, 'f3', 3, 0.1],
-    [9.2, -27.2, 1.15, 'vue.cy', 3, 0.2],
+    [9.2, -27.2, 1.15, 'cy', 3, 0.2],
     [10.3, -25.8, 1.05, 'f2', 3, 0.25],
     [12.2, -26.5, 1.1, 'f4', 3, 0.3],
     [-13.4, -26.6, 1.15, 'f1', 3, 0.28],
@@ -1153,9 +1126,9 @@ vec3 so2=cs*vec3(1.,.93,.66);c=mix(c,so2*2.4,smoothstep(1.85,1.15,d)*di*(1.-m*.4
     [-5.6, -20.2, 0.78, 'f3', 3, 0.2],
     [-7, -19.6, 0.85, 'f2', 3, 0.3],
     [5, -20, 0.8, 'f4', 3, 0.25],
-    [6.3, -19.6, 0.9, 'vue.cy', 3, 0.35],
+    [6.3, -19.6, 0.9, 'cy', 3, 0.35],
     [9, -20, 1, 'f1', 3, 0.4],
-    [-9.8, -20, 1, 'vue.cy', 3, 0.45],
+    [-9.8, -20, 1, 'cy', 3, 0.45],
   ].forEach(([x, z, q, m, s, r]) => plante(m, x, z, H5, q, s, r));
   /* herbe et fleurs du premier plan */
   const brin = (n, nb) => {
@@ -1253,7 +1226,7 @@ vec3 so2=cs*vec3(1.,.93,.66);c=mix(c,so2*2.4,smoothstep(1.85,1.15,d)*di*(1.-m*.4
       1.5,
     );
   })();
-  for (const n of ['f1', 'f2', 'f3', 'f4', 'vue.cy']) if (SEM[n]) SEM['x' + n] = SEM[n].map((p) => ({ ...p }));
+  for (const n of ['f1', 'f2', 'f3', 'f4', 'cy']) if (SEM[n]) SEM['x' + n] = SEM[n].map((p) => ({ ...p }));
   const SERIES = Object.entries(SEM).map(([m, l]) => {
     const im = new THREE.InstancedMesh(
       MODEL[m],
@@ -1299,20 +1272,6 @@ vec3 so2=cs*vec3(1.,.93,.66);c=mix(c,so2*2.4,smoothstep(1.85,1.15,d)*di*(1.-m*.4
       });
     }
   }
-  /* confettis de papier, à la sortie */
-  const NC = 70,
-    conf = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(0.12, 0.18),
-      new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }),
-      NC,
-    ),
-    CF = Array.from({ length: NC }, (_, i) => {
-      conf.setColorAt(i, C(['#FF6B4A', '#FFC93D', '#FF9EC4', '#FAF6EA', '#2349FF', '#8FBCFF'][i % 6]));
-      return [(hz() - 0.5) * 17, hz(), -8 - hz() * 12, hz() * 9, 0.5 + hz() * 0.8];
-    });
-  conf.frustumCulled = false;
-  conf.visible = false;
-  monde.add(conf);
   /* lueur du soleil, pour les rayons */
   const cielOcc = new THREE.Scene(),
     uO = { s: { value: new THREE.Vector2(0.5, 0.5) }, c: { value: C(0) }, as: { value: 1 } };
@@ -1336,6 +1295,8 @@ vec3 so2=cs*vec3(1.,.93,.66);c=mix(c,so2*2.4,smoothstep(1.85,1.15,d)*di*(1.-m*.4
     soleilM = V(0, 0, 0);
   const ressort = (u) => (u >= 1 ? 1 : 1 - Math.pow(2, -9 * u) * Math.cos(u * Math.PI * 2.7)),
     oS = new THREE.Object3D();
+  let tCiel = 0,
+    kAvant = 0;
   function theatre(t, dt, k) {
     uT.heure.value = k;
     uT.vent.value = CALME ? 0 : t;
@@ -1344,18 +1305,22 @@ vec3 so2=cs*vec3(1.,.93,.66);c=mix(c,so2*2.4,smoothstep(1.85,1.15,d)*di*(1.-m*.4
     voute.position.y = 4;
     soleilM.set(vue.MOB ? 9 : 19, ji(J.sy, k), -78);
     uS.s.value.set(soleilM.x, soleilM.y - 4);
-    uS.t.value = CALME ? 9 : t;
+    /* quand l'heure recule, les nuages filent en accéléré */
+    tCiel += CALME ? 0 : dt * (1 + 95 * Math.min(1.4, Math.abs(k - kAvant) / Math.max(dt, 0.001)));
+    kAvant = k;
+    uS.t.value = 9 + tCiel;
     uS.et.value = cl(1 - k * 0.9);
     uS.di.value = cl(k * 1.4);
     uS.jo.value = cl(k * 1.1);
-    uS.fin.value = vue.fuite;
+    uS.fin.value = Math.max(vue.fuite, vue.recul);
     uS.mo.value = vue.MOB ? 1 : 0;
     hemD.color.copy(ji(LJ.hemi, k));
     hemD.groundColor.copy(ji(LJ.sol2, k));
     hemD.intensity = ji(LJ.hi, k);
     dirD.color.copy(ji(LJ.dir, k));
     dirD.intensity = ji(LJ.di, k);
-    dirD.position.set(17, vue.cy + mix(4.5, 15, jr), -26 + mix(13, 15, jr));
+    /* le soleil tourne à chaque signature : les ombres balaient le village */
+    dirD.position.set(mix(19, 15, jr), vue.cy + ji([4, 3.6, 5.2, 7.4, 9.4, 8.6], k), -26 + mix(5, 15, jr));
     remp.color.copy(ji(LJ.hemi, k));
     remp.intensity = mix(0.35, 0.75, jr);
     dehors.fog.color.copy(ji(LJ.br, k));
@@ -1407,9 +1372,6 @@ vec3 so2=cs*vec3(1.,.93,.66);c=mix(c,so2*2.4,smoothstep(1.85,1.15,d)*di*(1.-m*.4
     theatre,
     POP,
     SERIES,
-    conf,
-    CF,
-    NC,
     cielOcc,
     uO,
     AN5,
