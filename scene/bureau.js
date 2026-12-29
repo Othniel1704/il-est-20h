@@ -11,6 +11,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { creeFilm } from './film.js';
 import { creeMonde } from './monde.js';
 import { cl, io, mix } from '../lib/courbes.ts';
+import { DECROCHE, OUVERTURE, PLI, POSE, RECUL, SORTIE, VOL } from '../lib/rythme.ts';
 
 export async function creeScene({ cadre, intro, papiers: donnees, touche, heure, trace, ouverture, film }) {
   const CALME = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -89,6 +90,8 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     tuile,
     grain,
     flou = 1,
+    /* faux quand la vue n'a pas de rayons de soleil : on s'épargne alors les trois quarts du calcul */
+    rayons = true,
     detruit: detruitVue,
   } = dehorsVu;
   /* le bureau, dedans */
@@ -183,13 +186,8 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     feuilles = new THREE.Group(),
     vols = new THREE.Group();
   piece.add(salle, feuilles, vols);
-  const mMur = new THREE.MeshStandardMaterial({
-      color: '#2A48DC',
-      map: tMur,
-      bumpMap: tMur,
-      bumpScale: 0.9,
-      roughness: 0.9,
-    }),
+  /* le mur couvre la moitié de l'écran : une matière mate, sans reflet ni relief, bien moins chère à calculer */
+  const mMur = new THREE.MeshLambertMaterial({ color: '#2A48DC', map: tMur }),
     mCadre = st('#FAF6EA', 0.7),
     mBois = new THREE.MeshStandardMaterial({ map: tBur, bumpMap: tBur, bumpScale: 1.2, roughness: 0.46 }),
     mLampe = st('#FFF3DC', 0.5),
@@ -433,21 +431,27 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
     return m;
   };
 
+  /** La définition de l'image, seule : elle peut baisser en route sans rien reconstruire. */
+  function taille() {
+    const dpr0 = Math.min(devicePixelRatio || 1, W <= 860 ? 2 : 1.6),
+      dpr = dpr0 * qual;
+    R.setPixelRatio(dpr);
+    R.setSize(W, H, false);
+    rtA ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: dpr0 >= 2 ? 2 : 4 });
+    rtA.setSize((W * dpr) | 0, (H * dpr) | 0);
+    uP.a.value = rtA.texture;
+    if (!rayons) return;
+    rtB ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    rtB.setSize(((W * dpr) / 3) | 0, ((H * dpr) / 3) | 0);
+    uP.b.value = rtB.texture;
+  }
   function construit() {
     const w = boite.clientWidth,
       h = boite.clientHeight,
       mob = w <= 860;
     W = w;
     H = h;
-    const dpr = Math.min(devicePixelRatio || 1, mob ? 2 : 1.6) * qual;
-    R.setPixelRatio(dpr);
-    R.setSize(W, H, false);
-    rtA?.dispose();
-    rtB?.dispose();
-    rtA = new THREE.WebGLRenderTarget(W * dpr, H * dpr, { type: THREE.HalfFloatType, samples: 4 });
-    rtB = new THREE.WebGLRenderTarget(((W * dpr) / 3) | 0, ((H * dpr) / 3) | 0, { type: THREE.HalfFloatType });
-    uP.a.value = rtA.texture;
-    uP.b.value = rtB.texture;
+    taille();
     uP.p.value.set(1 / W, 1 / H);
     const rect = mob
       ? { x: W * 0.07, w: W * 0.86, y: intro.offsetHeight + (H <= 720 ? 32 : 50) }
@@ -652,15 +656,24 @@ export async function creeScene({ cadre, intro, papiers: donnees, touche, heure,
       new THREE.PlaneGeometry(2, 2),
       new THREE.ShaderMaterial({
         uniforms: uP,
+        defines: { ...(rayons && { RAYONS: '' }), ...(flou && { FLOU: '' }) },
         depthTest: false,
         vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
         fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D a,b;uniform vec2 s,p;uniform float f,t,e,m;
 float h(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
+#ifdef FLOU
 vec3 maquette(){float z=m*(smoothstep(.17,.5,abs(v.y-.42)))*9.;if(z<.6)return texture2D(a,v).rgb;vec3 c=vec3(0.);float g=h(gl_FragCoord.xy)*6.28;
 for(int i=0;i<14;i++){float q=sqrt((float(i)+.5)/14.),w=float(i)*2.39996+g;c+=min(texture2D(a,clamp(v+vec2(cos(w),sin(w))*q*z*p,.001,.999)).rgb,vec3(3.));}return c/14.;}
-void main(){vec3 c=maquette();vec2 d=(v-s)*.94/40.;float j=h(gl_FragCoord.xy+t);vec2 u=v-d*j;float w=1.;vec3 r=vec3(0.);
+#else
+vec3 maquette(){return texture2D(a,v).rgb;}
+#endif
+void main(){vec3 c=maquette();
+#ifdef RAYONS
+vec2 d=(v-s)*.94/40.;float j=h(gl_FragCoord.xy+t);vec2 u=v-d*j;float w=1.;vec3 r=vec3(0.);
 for(int i=0;i<40;i++){r+=texture2D(b,clamp(u,.001,.999)).rgb*w*step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);w*=.962;u-=d;}
-c+=r/40.*f;c+=texture2D(b,v).rgb*.05*f;c*=1.-(1.-e)*.45*smoothstep(.45,1.05,length(v-.5)*1.25);
+c+=r/40.*f;c+=texture2D(b,v).rgb*.05*f;
+#endif
+c*=1.-(1.-e)*.45*smoothstep(.45,1.05,length(v-.5)*1.25);
 float o=max(c.r,max(c.g,c.b));if(o>.9){float k=.9+.1*(1.-exp(-(o-.9)*3.));c*=k/o;c=mix(c,vec3(k),.12*smoothstep(1.,3.,o));}
 c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_FragCoord.xy+t*3.)-.5)*.016;gl_FragColor=vec4(c,1.);}`,
       }),
@@ -668,6 +681,10 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
   );
 
   const maintenant = () => performance.now() / 1000;
+  let images = 0,
+    /* faux au repos : seuls les papiers frémissent sur la vitre */
+    bouge = true;
+  R.shadowMap.autoUpdate = rayons;
   let kv = 0,
     souris = [0, 0],
     par = [0, 0],
@@ -678,8 +695,6 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     /* l'ouverture : la caméra survole le village endormi, puis recule jusque dans le bureau */
     debut = null,
     recul = 0;
-  const VOL_OUVERTURE = 2.9,
-    POSE = 0.2;
   const devant = (p) => V(p ? p.pos.x * (MOB ? 0.12 : 0.2) : 0, cy + 0.1, D - (MOB ? 9.2 : 7.6));
   /* un vol différent pour chaque papier : décalages après la fenêtre, puis roulis */
   const VOLS = {
@@ -710,9 +725,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
       [1, 5.2, -29],
     ],
   };
-  const PLI = 1.5,
-    VOL = 3.4,
-    etp = (v, a, b) => io(cl((v - a) / (b - a)));
+  const etp = (v, a, b) => io(cl((v - a) / (b - a)));
   const libres = [];
   let fini = false;
   const trouve = (id) => papiers.find((p) => p.id === id);
@@ -747,6 +760,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
       if (debut !== null) finitOuverture();
       const p = trouve(id);
       lecture = true;
+      luDepuis = maintenant();
       p.an = { t: maintenant(), sens: 1 };
     },
     raccroche(id) {
@@ -838,6 +852,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     },
     lire(v) {
       lecture = v;
+      luDepuis = maintenant();
     },
     detruit() {
       fini = true;
@@ -864,7 +879,8 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     return o?.object.userData.p;
   }
   let bas = null,
-    lecture = false;
+    lecture = false,
+    luDepuis = 0;
   const signes = [];
   const E = R.domElement;
   E.addEventListener('pointermove', (e) => {
@@ -913,9 +929,9 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
   };
   function image(dt, t) {
     let cible = 0;
-    for (const p of signes) if (!p.a || CALME || t - p.a.t > PLI + 0.35) cible++;
+    for (const p of signes) if (!p.a || CALME || t - p.a.t > RECUL) cible++;
     if (cible === papiers.length && sortie === null && !CALME) cible = papiers.length - 0.55;
-    kv += (cible - kv) * (1 - Math.exp(-dt * (CALME ? 99 : 2)));
+    kv += (cible - kv) * (1 - Math.exp(-dt * (CALME ? 99 : 2.8)));
     if (Math.abs(cible - kv) < 0.012) kv = cible;
     heure(kv);
     const k = kv,
@@ -927,7 +943,10 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     uV.a.value.copy(ji(AN5, k));
     uV.b.value.copy(ji(AN1, k));
     uV.j.value = jr;
-    piece.environmentIntensity = mix(0.05, 0.5, jr);
+    const amb = (piece.environmentIntensity = mix(0.05, 0.5, jr));
+    /* la lumière que les reflets de la pièce ajoutaient au mur, mesurée puis rendue d'un simple aplat */
+    const mu = mMur.color;
+    mMur.emissive.setRGB(mu.r * (0.17 + 2.74 * amb), mu.g * (0.05 + 1.75 * amb), mu.b * (0.007 + 1.26 * amb));
     hemi.intensity = mix(0.5, 1.75, jr);
     hemi.color.set('#9aabff').lerp(C('#ffffff'), jr);
     face.intensity = mix(0.85, 1.3, jr);
@@ -953,7 +972,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
         ru = p.ru;
       m.material.emissive.copy(cS).multiplyScalar(jr * 0.12);
       if (p.an) {
-        let v = t - p.an.t;
+        let v = ((t - p.an.t) * 0.8) / DECROCHE;
         const s = p.an.sens;
         if (s < 0) v = 0.8 - v; /* le ruban lâche, le haut bascule, puis la feuille suit avec du retard */
         const dec = etp(v, 0.02, 0.26) * (1 - etp(v, 0.3, 0.72)),
@@ -1004,7 +1023,7 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
         o.visible = sortie !== null && t - sortie > 1.2;
         if (!o.visible) continue;
       }
-      if (sortie !== null && t - sortie > 2.5 && v > PLI + VOL) {
+      if (sortie !== null && t - sortie > SORTIE / 2 && v > PLI + VOL) {
         /* vol plané dans le ciel de fin */ const s = t * 0.13 + i * 1.32,
           rx = MOB ? 1.5 : 4.2;
         o.visible = true;
@@ -1024,14 +1043,14 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
         continue;
       }
       /* pliage : les coins, le milieu, les ailes */
-      plie(o.geometry, etp(v, 0.12, 0.52), etp(v, 0.58, 0.94), etp(v, 1, 1.36));
+      plie(o.geometry, etp(v / PLI, 0.08, 0.35), etp(v / PLI, 0.39, 0.63), etp(v / PLI, 0.67, 0.91));
       if (v < PLI) {
         const q = a.de ? etp(v, -0.2, 0.3) : 1;
         o.position.copy(a.s);
         if (a.de && q < 1) o.position.lerpVectors(a.de, a.s, q);
         o.position.y += Math.sin(v * 4) * 0.03;
         o.quaternion.identity().slerp(Q0, etp(v, 0, 0.5));
-        o.rotateY(Math.sin(etp(v, 0.55, 1.4) * Math.PI) * 0.55);
+        o.rotateY(Math.sin(etp(v / PLI, 0.37, 0.93) * Math.PI) * 0.55);
         continue;
       }
       const u = cl((v - PLI) / VOL),
@@ -1054,13 +1073,13 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     for (const [n, a] of libres.entries()) {
       const v = t - a.t,
         o = a.m;
-      plie(o.geometry, etp(v, 0.12, 0.52), etp(v, 0.58, 0.94), etp(v, 1, 1.36));
+      plie(o.geometry, etp(v / PLI, 0.08, 0.35), etp(v / PLI, 0.39, 0.63), etp(v / PLI, 0.67, 0.91));
       o.material.emissive.copy(cS).multiplyScalar(0.4);
       if (v < PLI) {
         o.position.copy(a.s);
         o.position.y += Math.sin(v * 4) * 0.03;
         o.quaternion.identity().slerp(Q0, etp(v, 0, 0.5));
-        o.rotateY(Math.sin(etp(v, 0.55, 1.4) * Math.PI) * 0.55);
+        o.rotateY(Math.sin(etp(v / PLI, 0.37, 0.93) * Math.PI) * 0.55);
         continue;
       }
       const u = cl((v - PLI) / VOL),
@@ -1089,20 +1108,20 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
         o.quaternion.copy(Q0).slerp(Q2, pr);
       }
     }
-    fuite = vue.fuite = sortie === null ? 0 : elan((t - sortie) / 5);
+    fuite = vue.fuite = sortie === null ? 0 : elan((t - sortie) / SORTIE);
     /* devant le film, les avions volent plus bas : le texte reste lisible */
     if (!flou) vols.position.y = (MOB ? -1.5 : -0.4) * fuite;
     if (debut !== null) {
       const a = t - debut;
-      recul = vue.recul = 1 - io(cl(a / VOL_OUVERTURE));
+      recul = vue.recul = 1 - io(cl(a / OUVERTURE));
       /* les papiers viennent se coller un à un sur la vitre : la vue disparaît */
       papiers.forEach((p, i) => {
-        if (p.arrive || a < VOL_OUVERTURE - 0.35 + i * POSE) return;
+        if (p.arrive || a < OUVERTURE - 0.35 + i * POSE) return;
         p.arrive = true;
         p.m.visible = true;
         p.an = { t, sens: -1 };
       });
-      if (a > VOL_OUVERTURE - 0.35 + papiers.length * POSE + 0.85) finitOuverture();
+      if (a > OUVERTURE - 0.35 + papiers.length * POSE + DECROCHE + 0.05) finitOuverture();
     }
     const F = Math.max(fuite, recul),
       R0 = recul * recul,
@@ -1137,28 +1156,41 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
     uP.e.value = F;
     uP.m.value = CALME ? 0 : F * flou;
     uP.t.value = t % 10;
+    bouge =
+      debut !== null ||
+      sortie !== null ||
+      kv !== cible ||
+      souffle > 0.02 ||
+      surv !== null ||
+      libres.length > 0 ||
+      Math.abs(souris[0] - par[0]) + Math.abs(souris[1] - par[1]) > 0.01 ||
+      papiers.some((p) => p.an || (p.a && t - p.a.t < PLI + VOL));
+    /* les ombres ne sont recalculées que si quelque chose a bougé. Au repos, une fois sur quatre suffit */
+    if (!rayons && (bouge || images++ % 4 === 0)) R.shadowMap.needsUpdate = true;
     R.setRenderTarget(rtA);
     R.clear();
     R.render(dehors, cam);
     R.clearDepth();
     R.render(piece, cam);
-    R.setRenderTarget(rtB);
-    R.clear();
-    R.render(cielOcc, ocam);
-    R.shadowMap.enabled = false;
-    R.clearDepth();
-    anneaux.visible = false;
-    dehors.overrideMaterial = noir;
-    R.render(dehors, cam);
-    dehors.overrideMaterial = null;
-    anneaux.visible = true;
-    R.clearDepth();
-    uV.o.value = 1;
-    piece.overrideMaterial = noir;
-    R.render(piece, cam);
-    piece.overrideMaterial = null;
-    uV.o.value = 0;
-    R.shadowMap.enabled = true;
+    if (rayons) {
+      R.setRenderTarget(rtB);
+      R.clear();
+      R.render(cielOcc, ocam);
+      R.shadowMap.enabled = false;
+      R.clearDepth();
+      anneaux.visible = false;
+      dehors.overrideMaterial = noir;
+      R.render(dehors, cam);
+      dehors.overrideMaterial = null;
+      anneaux.visible = true;
+      R.clearDepth();
+      uV.o.value = 1;
+      piece.overrideMaterial = noir;
+      R.render(piece, cam);
+      piece.overrideMaterial = null;
+      uV.o.value = 0;
+      R.shadowMap.enabled = true;
+    }
     R.setRenderTarget(null);
     R.render(post, ocam);
   }
@@ -1182,34 +1214,46 @@ c=mix(12.92*c,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));c+=(h(gl_
   if (location.hash === '#essai') {
     let horloge = maintenant();
     performance.now = () => horloge * 1000;
-    window.__pas = (dt, n = 1) => {
-      for (let i = 0; i < n; i++) {
-        horloge += dt;
-        image(dt, horloge);
-      }
-    };
   } else {
     let n = 0,
       som = 0,
-      saute = 0;
+      saute = 0,
+      froid = 8,
+      depart = 0,
+      paliers = 0;
     R.setAnimationLoop(() => {
       const t = maintenant(),
-        dt = Math.min(0.05, t - av);
+        reel = t - av;
       if (!visible) return (av = t);
-      if (lecture && saute++ % 3) return;
-      const reel = t - av;
+      /* derrière une feuille ouverte, une image sur six suffit, une fois le papier arrivé */
+      if (lecture && t - luDepuis > DECROCHE + 0.3 && saute++ % 6) return;
+      /* au repos, une image sur deux : le téléphone chauffe moins et garde sa vitesse pour les animations */
+      if (!bouge && saute++ % 2) return;
       av = t;
-      image(dt, t);
-      /* machine lente : on baisse la définition */ if (!lecture && reel < 0.4) {
-        som += reel;
-        if (++n === 45) {
-          if (som / n > 0.034 && qual > 0.5) {
-            qual *= 0.75;
-            construit();
-          }
-          n = som = 0;
-        }
+      const suivi = bouge;
+      image(Math.min(0.05, reel), t);
+      /* machine lente : on baisse la définition par paliers, sans rien reconstruire */
+      if (lecture || !suivi || reel > 0.25 || froid > 0) {
+        froid--;
+        n = som = 0;
+        return;
       }
+      som += reel;
+      if (++n < 20) return;
+      const m = som / n;
+      n = som = 0;
+      if (m < 0.0215 || paliers < 0) return;
+      if (paliers >= 2 && m > depart * 0.93) {
+        /* baisser n'a rien changé (économie d'énergie : 30 images par seconde) : on rend la netteté */
+        qual = 1;
+        paliers = -1;
+      } else if (R.getPixelRatio() * 0.78 >= 0.7) {
+        depart ||= m;
+        paliers++;
+        qual *= 0.78;
+      } else return;
+      taille();
+      froid = 6;
     });
   }
 

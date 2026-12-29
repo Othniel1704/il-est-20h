@@ -21,7 +21,7 @@ export async function creeFilm({ THREE, dehors, cam, J, ji, V, C, cl, mix, CALME
     v.addEventListener('loadeddata', ok, { once: true });
     v.addEventListener('error', () => non(new Error('film illisible')), { once: true });
     /* réseau lent : on n'attend pas, la photo de nuit tient la place du film */
-    setTimeout(ok, 2500);
+    setTimeout(ok, 600);
   });
   let lit = false,
     refus = false;
@@ -230,8 +230,9 @@ gl_FragColor=vec4(mix(fixe,film,e*(1.-smoothstep(-.12,-.005,h))),1.);}`,
     hz,
     tuile,
     grain,
-    /* la photo a déjà sa profondeur de champ : pas de flou ajouté */
+    /* la photo a déjà sa profondeur de champ et sa lumière : ni flou ni rayons ajoutés */
     flou: 0,
+    rayons: false,
     detruit() {
       for (const g of ['click', 'touchend']) removeEventListener(g, debloque);
       v.pause();

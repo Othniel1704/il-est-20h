@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { calme } from '../lib/courbes.ts';
 import type { Papier } from '../lib/papiers.ts';
 import type { Trait } from '../lib/signature.ts';
+import { LIGNE, NOTE } from '../lib/rythme.ts';
 import { son } from '../lib/son.ts';
 import Etapes from './Etapes.tsx';
 import Page from './Page.tsx';
@@ -33,9 +34,10 @@ export default function Feuille({ papier, visible, signature, ferme, signee }: P
   useEffect(() => {
     if (!visible) return;
     const lignes = papier.doc(papier.parDefaut).lignes.length;
-    dans(1500, () => setGrande(false));
-    dans(1850, () => setEcrit(true));
-    dans(1850 + lignes * 130 + 650, () => setEtape(1));
+    const debut = NOTE * 1000 + 200;
+    dans(NOTE * 1000, () => setGrande(false));
+    dans(debut, () => setEcrit(true));
+    dans(debut + lignes * LIGNE * 1000 + 350, () => setEtape(1));
     return () => minuteurs.current.forEach(clearTimeout);
   }, [visible, papier]);
 
@@ -44,7 +46,7 @@ export default function Feuille({ papier, visible, signature, ferme, signee }: P
     son.choix();
     corps.current?.querySelector('mark')?.scrollIntoView({ block: 'nearest' });
     dans(60, () => setRepondu(true));
-    dans(560, () => setEtape(2));
+    dans(360, () => setEtape(2));
   };
 
   return (

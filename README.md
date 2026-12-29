@@ -102,6 +102,12 @@ L'horloge du bureau fait tic-tac tant qu'on travaille et se tait quand on rentre
 
 Le son commence au premier contact, comme les navigateurs l'imposent. Le bouton en haut à droite le coupe, et ce choix est retenu.
 
+## La fluidité
+
+- Toutes les durées sont dans `lib/rythme.ts` : la scène, les feuilles et le son s'y réfèrent.
+- Les ombres ne sont recalculées que si quelque chose bouge. Au repos, la scène se dessine une fois sur deux, et une fois sur six derrière une feuille ouverte.
+- Si l'appareil peine, la définition de l'image baisse par paliers, sans rien reconstruire.
+
 ## Mettre en ligne sur Netlify
 
 1. Envoyer ce dossier sur GitHub, sans `.env.local` (déjà exclu par `.gitignore`).

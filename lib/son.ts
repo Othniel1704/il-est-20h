@@ -6,10 +6,10 @@
  * et chaque signature ajoute une note, jusqu'à la mélodie complète.
  */
 
+import { PLI, RECUL, TEXTE_FIN } from './rythme.ts';
+
 /** do, mi, sol, la, do : une note par papier signé. */
 const NOTES = [261.63, 329.63, 392, 440, 523.25];
-/** Le temps du pliage dans la scène : l'avion part après. */
-const PLI = 1.5;
 
 /** Les instruments, sans rien savoir de la page. Ils marchent aussi hors ligne, pour les essais. */
 export function instruments(c: BaseAudioContext, sortie: AudioNode) {
@@ -291,9 +291,9 @@ export const son = {
     const f = NOTES[(rang - 1) % NOTES.length]!;
     jeu!.tampon(t, 0.7 * fort);
     if (!anime) return jeu!.note(f, t);
-    for (const [i, d] of [0.12, 0.55, 0.98].entries()) jeu!.pli(t + d, (0.8 + i * 0.1) * fort);
+    for (const [i, d] of [0.08, 0.38, 0.66].entries()) jeu!.pli(t + d * PLI, (0.8 + i * 0.1) * fort);
     jeu!.envol(t + PLI, fort);
-    jeu!.note(f, t + PLI + 0.4);
+    jeu!.note(f, t + RECUL);
   },
   /** Une réponse choisie. */
   choix() {
@@ -309,8 +309,8 @@ export const son = {
   rentre(anime: boolean) {
     travail = false;
     if (!pret()) return;
-    if (anime) jeu!.envol(maintenant() + 0.5, 0.7);
-    jeu!.finale(maintenant() + (anime ? 2.9 : 0));
+    if (anime) jeu!.envol(maintenant() + 0.3, 0.7);
+    jeu!.finale(maintenant() + (anime ? TEXTE_FIN - 0.2 : 0));
   },
   recommence() {
     travail = true;

@@ -69,7 +69,7 @@ export default function Signature({ deja, mention, signee }: Props) {
     if (!trait.current) return;
     trait.current = null;
     if (longueur(traits.current) > 0.25) {
-      attente.current = setTimeout(() => signee(traits.current), 850);
+      attente.current = setTimeout(() => signee(traits.current), 650);
     } else {
       traits.current = [];
       nettoie();
@@ -80,7 +80,7 @@ export default function Signature({ deja, mention, signee }: Props) {
   const signePourMoi = () => {
     const s = deja ?? PARAPHE;
     const debut = performance.now();
-    const duree = calme() ? 1 : 750;
+    const duree = calme() ? 1 : 520;
     clearTimeout(attente.current);
     setEnCours(true);
     setPlein(true);
@@ -90,7 +90,7 @@ export default function Signature({ deja, mention, signee }: Props) {
       trace(g, s, 0, 0, l, 3.2, part);
       if (!calme() && part < 0.95) son.plume(0.7);
       if (part < 1) image.current = requestAnimationFrame(dessine);
-      else attente.current = setTimeout(() => signee(s), calme() ? 0 : 260);
+      else attente.current = setTimeout(() => signee(s), calme() ? 0 : 160);
     };
     dessine();
   };

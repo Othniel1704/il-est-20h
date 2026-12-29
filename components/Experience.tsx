@@ -6,6 +6,7 @@ import { enTexte, type Document } from '../lib/document.ts';
 import type { Presentation } from '../lib/ia/types.ts';
 import { heureApres, PAPIERS, RESTE, type IdPapier } from '../lib/papiers.ts';
 import { PARAPHE, trace, type Trait } from '../lib/signature.ts';
+import { DECROCHE, RECUL, TEXTE_FIN } from '../lib/rythme.ts';
 import { son } from '../lib/son.ts';
 import type { Scene } from '../scene/bureau.js';
 import Feuille from './Feuille.tsx';
@@ -88,7 +89,7 @@ export default function Experience({ ias, film }: Props) {
     /* une note en cours d'écriture n'est pas perdue si on referme la feuille par erreur */
     setOuverture((o) => (id === 'votre' && o?.id === 'votre' && !envoye ? o : { cle: (o?.cle ?? 0) + 1, id }));
     setOuverte(true);
-    dans(id === 'votre' || calme() || !scene.current ? 0 : 680, () => {
+    dans(id === 'votre' || calme() || !scene.current ? 0 : DECROCHE * 840, () => {
       setVisible(true);
       feuille.current?.focus({ preventScroll: true });
     });
@@ -116,7 +117,7 @@ export default function Experience({ ias, film }: Props) {
     setAuto(false);
     scene.current?.sort();
     son.rentre(anime());
-    dans(calme() || !scene.current ? 0 : 3700, () => setPhase('libre'));
+    dans(calme() || !scene.current ? 0 : TEXTE_FIN * 1000, () => setPhase('libre'));
   };
 
   const signe = (id: IdPapier, traits: Trait[] | null) => {
@@ -126,18 +127,18 @@ export default function Experience({ ias, film }: Props) {
     const total = signes.includes(id) ? signes.length : signes.length + 1;
     son.part(total, anime());
     setSignes((s) => (s.includes(id) ? s : [...s, id]));
-    if (total === N) dans(calme() || !scene.current ? 200 : 3500, rentre);
+    if (total === N) dans(calme() || !scene.current ? 200 : (RECUL + 0.9) * 1000, rentre);
   };
 
   const signeLeReste = () => {
     const file = PAPIERS.map((p) => p.id).filter((id) => !signes.includes(id));
     setAuto(true);
     file.forEach((id, i) =>
-      dans(calme() ? 0 : i * 950, () => {
+      dans(calme() ? 0 : i * 600, () => {
         scene.current?.envole(id, signature ?? PARAPHE);
         son.part(signes.length + i + 1, anime(), 0.6);
         setSignes((s) => [...s, id]);
-        if (i === file.length - 1) dans(calme() || !scene.current ? 200 : 3500, rentre);
+        if (i === file.length - 1) dans(calme() || !scene.current ? 200 : (RECUL + 0.9) * 1000, rentre);
       }),
     );
   };
